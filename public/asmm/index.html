@@ -1,0 +1,2470 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>ASMM — Peraga Matriks Kekakuan Lokal Elemen 3D Frame (12×12)</title>
+  <meta name="description" content="Peraga interaktif penurunan matriks kekakuan lokal elemen rangka ruang (3D Space Frame 12×12) untuk mata kuliah Analisis Struktur Metode Matriks." />
+  <meta property="og:title" content="ASMM — Penurunan Matriks Kekakuan Lokal Elemen 3D Frame (12×12)" />
+  <meta property="og:description" content="Visualisasi interaktif 3D aktivasi 12 derajat kebebasan (DOF), kolom matriks kekakuan [k], lembar 12 kasus Weaver & Gere, dan uji gerak benda kaku." />
+  <meta property="og:type" content="website" />
+  <style>
+    :root, [data-theme="light"] {
+      --bg-page: #F6F5F0;
+      --bg-surface: #FFFFFF;
+      --bg-subtle: #EFECE6;
+      --bg-header: #182844;
+      --text-header: #F8FAFC;
+      --text-header-muted: #CBD5E1;
+      --text-main: #18181B;
+      --text-secondary: #3F3F46;
+      --text-muted: #65656F;
+      --border-strong: #B6B4AC;
+      --border-light: #DFDDD5;
+
+      /* 4 Uncoupled Structural Mechanisms Palette (Academic, Muted, High-Contrast) */
+      --mech-axial: #8A4F08;
+      --mech-axial-bg: #FEF5E7;
+      --mech-axial-bd: #E5B879;
+
+      --mech-torsion: #582C83;
+      --mech-torsion-bg: #F5EFFB;
+      --mech-torsion-bd: #C3A6E0;
+
+      --mech-bendz: #1B3B6F;
+      --mech-bendz-bg: #EBF1F9;
+      --mech-bendz-bd: #8FAEDB;
+
+      --mech-bendy: #0E5A5A;
+      --mech-bendy-bg: #E6F4F3;
+      --mech-bendy-bd: #7EC4C1;
+
+      --accent-crimson: #991B1B;
+      --accent-crimson-bg: #FCECEC;
+
+      --canvas-bg: #FCFBF8;
+      --canvas-grid: #E7E5DC;
+      --canvas-floor: rgba(14, 90, 90, 0.05);
+      --canvas-axis: #3F3F46;
+      --canvas-undef: #9CA3AF;
+      --canvas-beam: #1B3B6F;
+      --canvas-prism-top: rgba(27, 59, 111, 0.20);
+      --canvas-prism-side: rgba(27, 59, 111, 0.11);
+      --canvas-curtain-y: rgba(27, 59, 111, 0.12);
+      --canvas-curtain-z: rgba(14, 90, 90, 0.14);
+      --canvas-force: #991B1B;
+      --canvas-moment: #0E5A5A;
+      --canvas-disp: #8A4F08;
+      --canvas-clamp: #27272A;
+      --canvas-label-bg: rgba(252, 251, 248, 0.90);
+      --zero-text: #C8C6BE;
+      --quadrant-line: #686873;
+    }
+
+    [data-theme="dark"] {
+      --bg-page: #101318;
+      --bg-surface: #181C24;
+      --bg-subtle: #202632;
+      --bg-header: #0B0F17;
+      --text-header: #F1F5F9;
+      --text-header-muted: #94A3B8;
+      --text-main: #E5E7EB;
+      --text-secondary: #CBD5E1;
+      --text-muted: #94A3B8;
+      --border-strong: #3B4354;
+      --border-light: #282F3D;
+
+      --mech-axial: #FBBF24;
+      --mech-axial-bg: rgba(245, 158, 11, 0.15);
+      --mech-axial-bd: #B45309;
+
+      --mech-torsion: #C4B5FD;
+      --mech-torsion-bg: rgba(167, 139, 250, 0.15);
+      --mech-torsion-bd: #6D28D9;
+
+      --mech-bendz: #93C5FD;
+      --mech-bendz-bg: rgba(59, 130, 246, 0.17);
+      --mech-bendz-bd: #2563EB;
+
+      --mech-bendy: #5EEAD4;
+      --mech-bendy-bg: rgba(20, 184, 166, 0.16);
+      --mech-bendy-bd: #0D9488;
+
+      --accent-crimson: #FCA5A5;
+      --accent-crimson-bg: rgba(239, 68, 68, 0.16);
+
+      --canvas-bg: #141820;
+      --canvas-grid: #242B38;
+      --canvas-floor: rgba(94, 234, 212, 0.05);
+      --canvas-axis: #94A3B8;
+      --canvas-undef: #64748B;
+      --canvas-beam: #93C5FD;
+      --canvas-prism-top: rgba(147, 197, 253, 0.22);
+      --canvas-prism-side: rgba(147, 197, 253, 0.11);
+      --canvas-curtain-y: rgba(147, 197, 253, 0.15);
+      --canvas-curtain-z: rgba(94, 234, 212, 0.15);
+      --canvas-force: #FCA5A5;
+      --canvas-moment: #5EEAD4;
+      --canvas-disp: #FCD34D;
+      --canvas-clamp: #CBD5E1;
+      --canvas-label-bg: rgba(20, 24, 32, 0.90);
+      --zero-text: #475569;
+      --quadrant-line: #64748B;
+    }
+
+    * { box-sizing: border-box; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: var(--bg-page);
+      color: var(--text-main);
+      font-family: "Segoe UI", -apple-system, BlinkMacSystemFont, Roboto, Helvetica, Arial, sans-serif;
+      font-size: 13.5px;
+      line-height: 1.45;
+      -webkit-font-smoothing: antialiased;
+    }
+
+    .math {
+      font-family: "Cambria Math", "Latin Modern Math", "STIX Two Math", "Times New Roman", Georgia, serif;
+    }
+    .math-var {
+      font-family: "Cambria Math", "Times New Roman", Georgia, serif;
+      font-style: italic;
+    }
+    .mono {
+      font-family: Consolas, "JetBrains Mono", "Courier New", monospace;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Header */
+    .top-header {
+      background: var(--bg-header);
+      color: var(--text-header);
+      border-bottom: 2px solid #0E1729;
+      padding: 9px 18px;
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+    }
+    .header-kicker {
+      font-size: 10.5px;
+      letter-spacing: 0.08em;
+      text-transform: uppercase;
+      color: var(--text-header-muted);
+      font-weight: 600;
+    }
+    .header-title {
+      margin: 0;
+      font-size: 16.5px;
+      font-weight: 600;
+      color: var(--text-header);
+    }
+    .header-controls {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+    }
+    .ctrl-group {
+      display: inline-flex;
+      background: rgba(255, 255, 255, 0.08);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .ctrl-group button {
+      background: transparent;
+      border: none;
+      border-right: 1px solid rgba(255, 255, 255, 0.14);
+      color: var(--text-header-muted);
+      padding: 4px 10px;
+      font-size: 11.5px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .ctrl-group button:last-child { border-right: none; }
+    .ctrl-group button:hover { background: rgba(255, 255, 255, 0.14); color: #FFF; }
+    .ctrl-group button.active { background: #FFFFFF; color: #111827; font-weight: 600; }
+
+    .page-wrap {
+      max-width: 1660px;
+      margin: 0 auto;
+      padding: 10px 16px 26px;
+    }
+
+    /* Tabs */
+    .mode-tabs {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      border-bottom: 1px solid var(--border-strong);
+      margin-bottom: 10px;
+    }
+    .tab-list { display: flex; gap: 3px; flex-wrap: wrap; }
+    .tab-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-bottom: none;
+      color: var(--text-secondary);
+      padding: 7px 14px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border-radius: 3px 3px 0 0;
+      position: relative;
+      bottom: -1px;
+      font-family: inherit;
+    }
+    .tab-btn:hover { background: var(--bg-surface); color: var(--text-main); }
+    .tab-btn.active {
+      background: var(--bg-surface);
+      color: var(--mech-bendz);
+      border-color: var(--border-strong);
+      border-bottom: 1px solid var(--bg-surface);
+    }
+    kbd {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      padding: 1px 5px;
+      font-size: 11px;
+      font-family: Consolas, monospace;
+    }
+
+    /* Intuitive Concept Banner: {f} = [k]{d} */
+    .concept-ribbon {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 8px 12px;
+      margin-bottom: 10px;
+      display: grid;
+      grid-template-columns: 1fr auto;
+      align-items: center;
+      gap: 12px;
+    }
+    @media (max-width: 980px) {
+      .concept-ribbon { grid-template-columns: 1fr; }
+    }
+    .steps-inline {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      gap: 8px;
+      font-size: 12.5px;
+    }
+    .step-pill {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      padding: 3px 9px;
+      border-radius: 2px;
+    }
+    .step-num {
+      background: var(--mech-bendz);
+      color: #FFF;
+      font-weight: 700;
+      font-size: 10.5px;
+      width: 17px;
+      height: 17px;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 2px;
+    }
+    [data-theme="dark"] .step-num { color: #0F172A; }
+
+    /* Interactive {d} Vector Strip */
+    .dof-strip {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 10px;
+      margin-bottom: 10px;
+    }
+    @media (max-width: 1080px) {
+      .dof-strip { grid-template-columns: 1fr; }
+    }
+    .dof-node-box {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+      padding: 7px 10px;
+    }
+    .dof-node-head {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      margin-bottom: 5px;
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: var(--text-muted);
+    }
+    .dof-buttons {
+      display: grid;
+      grid-template-columns: repeat(6, 1fr);
+      gap: 5px;
+    }
+    @media (max-width: 600px) {
+      .dof-buttons { grid-template-columns: repeat(3, 1fr); }
+    }
+    .dof-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-top-width: 3px;
+      border-radius: 2px;
+      padding: 4px 3px 5px;
+      cursor: pointer;
+      text-align: center;
+      color: var(--text-main);
+      transition: all 0.1s;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 1px;
+      font-family: inherit;
+    }
+    .dof-btn[data-mech="axial"]   { border-top-color: var(--mech-axial); }
+    .dof-btn[data-mech="torsion"] { border-top-color: var(--mech-torsion); }
+    .dof-btn[data-mech="bendZ"]   { border-top-color: var(--mech-bendz); }
+    .dof-btn[data-mech="bendY"]   { border-top-color: var(--mech-bendy); }
+
+    .dof-btn:hover { background: var(--bg-surface); border-color: var(--border-strong); }
+    .dof-btn.active[data-mech="axial"]   { background: var(--mech-axial-bg); border-color: var(--mech-axial); box-shadow: inset 0 0 0 1px var(--mech-axial); }
+    .dof-btn.active[data-mech="torsion"] { background: var(--mech-torsion-bg); border-color: var(--mech-torsion); box-shadow: inset 0 0 0 1px var(--mech-torsion); }
+    .dof-btn.active[data-mech="bendZ"]   { background: var(--mech-bendz-bg); border-color: var(--mech-bendz); box-shadow: inset 0 0 0 1px var(--mech-bendz); }
+    .dof-btn.active[data-mech="bendY"]   { background: var(--mech-bendy-bg); border-color: var(--mech-bendy); box-shadow: inset 0 0 0 1px var(--mech-bendy); }
+
+    .dof-btn .case-num { font-size: 10px; color: var(--text-muted); font-family: Consolas, monospace; }
+    .dof-btn .dof-sym  { font-size: 13.5px; font-weight: 700; }
+    .dof-btn .dof-desc { font-size: 9.5px; color: var(--text-muted); white-space: nowrap; }
+
+    /* Main Split Grid */
+    .split-grid {
+      display: grid;
+      grid-template-columns: minmax(470px, 51%) minmax(470px, 49%);
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 1180px) {
+      .split-grid { grid-template-columns: 1fr; }
+    }
+
+    .panel {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      border-radius: 3px;
+    }
+    .panel-header {
+      padding: 8px 12px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+    .panel-title {
+      font-size: 12.5px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-secondary);
+    }
+
+    .mech-tag {
+      padding: 2px 8px;
+      border-radius: 2px;
+      font-size: 11px;
+      font-weight: 700;
+      border: 1px solid transparent;
+    }
+    .mech-tag.axial   { background: var(--mech-axial-bg); color: var(--mech-axial); border-color: var(--mech-axial-bd); }
+    .mech-tag.torsion { background: var(--mech-torsion-bg); color: var(--mech-torsion); border-color: var(--mech-torsion-bd); }
+    .mech-tag.bendZ   { background: var(--mech-bendz-bg); color: var(--mech-bendz); border-color: var(--mech-bendz-bd); }
+    .mech-tag.bendY   { background: var(--mech-bendy-bg); color: var(--mech-bendy); border-color: var(--mech-bendy-bd); }
+
+    /* Canvas Toolbar */
+    .canvas-toolbar {
+      padding: 6px 10px;
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 11.5px;
+    }
+    .seg-bar {
+      display: inline-flex;
+      border: 1px solid var(--border-strong);
+      border-radius: 2px;
+      overflow: hidden;
+    }
+    .seg-bar button {
+      background: var(--bg-subtle);
+      border: none;
+      border-right: 1px solid var(--border-light);
+      color: var(--text-secondary);
+      padding: 4px 8px;
+      font-size: 11.5px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .seg-bar button:last-child { border-right: none; }
+    .seg-bar button:hover { background: var(--bg-surface); color: var(--text-main); }
+    .seg-bar button.active {
+      background: var(--mech-bendz-bg);
+      color: var(--mech-bendz);
+      font-weight: 700;
+    }
+
+    .canvas-wrap {
+      position: relative;
+      background: var(--canvas-bg);
+      width: 100%;
+      height: 395px;
+      border-bottom: 1px solid var(--border-light);
+      user-select: none;
+    }
+    .canvas-wrap canvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+    }
+    .canvas-wrap canvas:active { cursor: grabbing; }
+
+    .canvas-top-overlay {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      justify-content: space-between;
+      align-items: flex-start;
+      pointer-events: none;
+      gap: 8px;
+    }
+    .canvas-badge {
+      background: var(--canvas-label-bg);
+      border: 1px solid var(--border-light);
+      padding: 3px 8px;
+      font-size: 11px;
+      border-radius: 2px;
+      color: var(--text-secondary);
+    }
+    .convention-note {
+      position: absolute;
+      bottom: 8px;
+      left: 10px;
+      right: 10px;
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: space-between;
+      align-items: center;
+      gap: 6px;
+      pointer-events: none;
+      font-size: 11px;
+    }
+    .legend-strip {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 11px;
+      background: var(--canvas-label-bg);
+      border: 1px solid var(--border-light);
+      padding: 3px 8px;
+      border-radius: 2px;
+      color: var(--text-secondary);
+    }
+
+    /* Tactile Slider Bar */
+    .tactile-bar {
+      padding: 8px 12px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+    .btn-formal {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      padding: 4px 10px;
+      font-size: 11.5px;
+      font-weight: 600;
+      border-radius: 2px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .btn-formal:hover { background: var(--mech-bendz-bg); border-color: var(--mech-bendz-bd); }
+    .btn-formal.active { background: var(--mech-bendz); color: #FFF; border-color: var(--mech-bendz); }
+    [data-theme="dark"] .btn-formal.active { color: #0F172A; }
+
+    /* Intuitive Physical Story Card */
+    .intuition-card {
+      padding: 12px 14px;
+    }
+    .story-steps {
+      display: grid;
+      grid-template-columns: 1fr;
+      gap: 8px;
+    }
+    .story-item {
+      display: grid;
+      grid-template-columns: 132px 1fr;
+      gap: 10px;
+      align-items: baseline;
+      font-size: 12.8px;
+    }
+    @media (max-width: 600px) {
+      .story-item { grid-template-columns: 1fr; gap: 2px; }
+    }
+    .story-label {
+      font-size: 11px;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 0.03em;
+      color: var(--text-muted);
+    }
+    .equilibrium-callout {
+      margin-top: 9px;
+      padding: 8px 10px;
+      background: var(--mech-bendz-bg);
+      border-left: 3px solid var(--mech-bendz);
+      font-size: 12.2px;
+    }
+    .rhr-warning {
+      margin-top: 8px;
+      padding: 8px 10px;
+      background: var(--mech-axial-bg);
+      border-left: 3px solid var(--mech-axial);
+      font-size: 12px;
+    }
+    details.formal-math-details {
+      margin-top: 9px;
+      border-top: 1px dashed var(--border-light);
+      padding-top: 7px;
+      font-size: 12px;
+    }
+    details.formal-math-details summary {
+      cursor: pointer;
+      font-weight: 600;
+      color: var(--text-secondary);
+      user-select: none;
+    }
+
+    /* Stacked Fractions */
+    .frac {
+      display: inline-flex;
+      flex-direction: column;
+      align-items: center;
+      vertical-align: middle;
+      font-family: "Cambria Math", "Times New Roman", serif;
+      line-height: 1.05;
+      margin: 0 1px;
+    }
+    .frac > .num {
+      border-bottom: 1px solid currentColor;
+      padding: 0 2px 1px;
+      font-size: 0.92em;
+      white-space: nowrap;
+    }
+    .frac > .den {
+      padding: 1px 2px 0;
+      font-size: 0.92em;
+      white-space: nowrap;
+    }
+    .sign-prefix {
+      font-family: "Cambria Math", "Times New Roman", serif;
+      font-weight: 700;
+      margin-right: 1px;
+    }
+
+    /* Right Panel: 4 Building Blocks + 12x12 Matrix + Hover Inspector */
+    .decomp-bar {
+      padding: 8px 10px;
+      border-bottom: 1px solid var(--border-light);
+      background: var(--bg-surface);
+    }
+    .decomp-cards {
+      display: grid;
+      grid-template-columns: repeat(5, 1fr);
+      gap: 5px;
+      margin-top: 5px;
+    }
+    @media (max-width: 720px) {
+      .decomp-cards { grid-template-columns: repeat(2, 1fr); }
+    }
+    .decomp-btn {
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      border-left-width: 3px;
+      border-radius: 2px;
+      padding: 4px 6px;
+      text-align: left;
+      cursor: pointer;
+      font-family: inherit;
+      font-size: 11px;
+      color: var(--text-main);
+    }
+    .decomp-btn.all     { border-left-color: var(--text-secondary); }
+    .decomp-btn.axial   { border-left-color: var(--mech-axial); }
+    .decomp-btn.torsion { border-left-color: var(--mech-torsion); }
+    .decomp-btn.bendZ   { border-left-color: var(--mech-bendz); }
+    .decomp-btn.bendY   { border-left-color: var(--mech-bendy); }
+    .decomp-btn.active  { background: var(--bg-surface); border-color: var(--text-main); font-weight: 700; }
+
+    /* Live Cell Meaning Inspector */
+    .cell-inspector {
+      padding: 7px 11px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+      min-height: 44px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+      font-size: 12px;
+    }
+
+    .numeric-params {
+      padding: 8px 10px;
+      background: var(--bg-subtle);
+      border-bottom: 1px solid var(--border-light);
+      display: none;
+      font-size: 11.5px;
+    }
+    .numeric-params.visible { display: block; }
+    .param-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(95px, 1fr));
+      gap: 6px;
+      margin-top: 6px;
+    }
+    .param-field { display: flex; flex-direction: column; gap: 2px; }
+    .param-field label { font-size: 10.5px; color: var(--text-muted); font-weight: 600; }
+    .param-field input, .numeric-params select {
+      background: var(--bg-surface);
+      border: 1px solid var(--border-strong);
+      color: var(--text-main);
+      padding: 3px 5px;
+      font-size: 11.5px;
+      border-radius: 2px;
+      font-family: Consolas, monospace;
+    }
+
+    .matrix-scroll {
+      overflow-x: auto;
+      padding: 7px;
+    }
+    table.k-matrix {
+      width: 100%;
+      border-collapse: collapse;
+      table-layout: fixed;
+      font-size: 11.5px;
+    }
+    table.k-matrix th, table.k-matrix td {
+      border: 1px solid var(--border-light);
+      text-align: center;
+      padding: 2px 1px;
+      height: 35px;
+      position: relative;
+      transition: background 0.08s, opacity 0.12s;
+    }
+    table.k-matrix th.corner {
+      width: 46px;
+      background: var(--bg-subtle);
+      font-size: 10.5px;
+      color: var(--text-muted);
+    }
+    table.k-matrix th.col-hdr {
+      background: var(--bg-subtle);
+      cursor: pointer;
+      height: 39px;
+      font-weight: 600;
+    }
+    table.k-matrix th.col-hdr:hover { background: var(--mech-bendz-bg); }
+    table.k-matrix th.col-hdr.active-col {
+      background: var(--mech-bendz);
+      color: #FFFFFF;
+    }
+    [data-theme="dark"] table.k-matrix th.col-hdr.active-col {
+      background: #2563EB;
+      color: #FFFFFF;
+    }
+    table.k-matrix th.row-hdr {
+      width: 46px;
+      background: var(--bg-subtle);
+      font-weight: 600;
+      font-family: "Cambria Math", "Times New Roman", serif;
+      font-size: 12px;
+    }
+    table.k-matrix th.row-hdr.active-row-hit {
+      background: var(--accent-crimson-bg);
+      color: var(--accent-crimson);
+      font-weight: 700;
+    }
+    table.k-matrix th.q-right, table.k-matrix td.q-right {
+      border-right: 2px solid var(--quadrant-line);
+    }
+    table.k-matrix tr.q-bottom th, table.k-matrix tr.q-bottom td {
+      border-bottom: 2px solid var(--quadrant-line);
+    }
+
+    table.k-matrix td.zero-cell {
+      color: var(--zero-text);
+      font-family: Consolas, monospace;
+      font-size: 10.5px;
+    }
+    table.k-matrix td.nonzero-cell { cursor: pointer; }
+
+    /* Subtle mechanism tint on active/filtered cells */
+    table.k-matrix td.mech-cell-axial   { background: color-mix(in srgb, var(--mech-axial-bg) 55%, transparent); }
+    table.k-matrix td.mech-cell-torsion { background: color-mix(in srgb, var(--mech-torsion-bg) 55%, transparent); }
+    table.k-matrix td.mech-cell-bendZ   { background: color-mix(in srgb, var(--mech-bendz-bg) 55%, transparent); }
+    table.k-matrix td.mech-cell-bendY   { background: color-mix(in srgb, var(--mech-bendy-bg) 55%, transparent); }
+
+    table.k-matrix td.active-col-cell {
+      background: color-mix(in srgb, var(--mech-bendz-bg) 80%, transparent);
+    }
+    table.k-matrix td.active-col-cell.nonzero-cell {
+      background: var(--mech-bendz-bg);
+      color: var(--mech-bendz);
+      font-weight: 700;
+      box-shadow: inset 0 0 0 1.5px var(--mech-bendz);
+    }
+    table.k-matrix td.sym-cell {
+      box-shadow: inset 0 0 0 1.5px var(--mech-bendy);
+      font-weight: 700;
+    }
+    table.k-matrix td.hovered-cell {
+      outline: 2px solid var(--accent-crimson);
+      z-index: 3;
+    }
+    table.k-matrix td.dimmed-cell { opacity: 0.16; }
+
+    /* Extracted Compact Submatrix Box (2x2 or 4x4) */
+    .submatrix-box {
+      padding: 9px 12px;
+      border-top: 1px solid var(--border-light);
+      background: var(--bg-subtle);
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      font-size: 12px;
+    }
+    table.mini-sub {
+      border-collapse: collapse;
+      background: var(--bg-surface);
+      font-size: 11.5px;
+    }
+    table.mini-sub th, table.mini-sub td {
+      border: 1px solid var(--border-strong);
+      padding: 3px 8px;
+      text-align: center;
+    }
+    table.mini-sub th { background: var(--bg-subtle); font-weight: 600; }
+    table.mini-sub td.sub-active {
+      background: var(--mech-bendz-bg);
+      font-weight: 700;
+      color: var(--mech-bendz);
+    }
+
+    /* View 2: 12-Case Plate Grid */
+    .plates-wrapper {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 16px;
+    }
+    @media (max-width: 1150px) { .plates-wrapper { grid-template-columns: 1fr; } }
+    .plate-card {
+      background: var(--bg-surface);
+      border: 1.5px solid var(--border-strong);
+      border-radius: 3px;
+      overflow: hidden;
+    }
+    .plate-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      background: var(--canvas-bg);
+    }
+    .mini-case {
+      border-right: 1px solid var(--border-light);
+      border-bottom: 1px solid var(--border-light);
+      position: relative;
+      height: 205px;
+      cursor: pointer;
+    }
+    .mini-case:nth-child(2n) { border-right: none; }
+    .mini-case:hover { background: var(--mech-bendz-bg); }
+    .mini-case canvas { width: 100%; height: 100%; display: block; }
+    .mini-case-tag {
+      position: absolute;
+      top: 6px;
+      right: 8px;
+      font-size: 11px;
+      background: var(--canvas-label-bg);
+      border: 1px solid var(--border-light);
+      padding: 1px 6px;
+      border-radius: 2px;
+    }
+    .plate-caption {
+      padding: 9px 14px;
+      text-align: center;
+      border-top: 1.5px solid var(--border-strong);
+      background: var(--bg-subtle);
+      font-size: 14px;
+      font-weight: 600;
+    }
+
+    /* View 3: Superposition */
+    .super-grid {
+      display: grid;
+      grid-template-columns: 360px 1fr 330px;
+      gap: 12px;
+      align-items: start;
+    }
+    @media (max-width: 1240px) { .super-grid { grid-template-columns: 1fr; } }
+    .slider-row {
+      display: grid;
+      grid-template-columns: 54px 1fr 54px;
+      align-items: center;
+      gap: 8px;
+      padding: 4px 0;
+      border-bottom: 1px dashed var(--border-light);
+      font-size: 12px;
+    }
+    .preset-btn {
+      text-align: left;
+      background: var(--bg-subtle);
+      border: 1px solid var(--border-light);
+      color: var(--text-main);
+      padding: 6px 9px;
+      border-radius: 2px;
+      font-size: 12px;
+      cursor: pointer;
+      font-family: inherit;
+    }
+    .preset-btn:hover { background: var(--mech-bendz-bg); border-color: var(--mech-bendz-bd); }
+    .reaction-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+    .reaction-table th, .reaction-table td { border-bottom: 1px solid var(--border-light); padding: 4px 7px; }
+    .reaction-table td.val { text-align: right; font-family: Consolas, monospace; font-weight: 600; }
+
+    .hidden { display: none !important; }
+  </style>
+</head>
+<body>
+
+  <header class="top-header">
+    <div>
+      <div class="header-kicker">Analisis Struktur Metode Matriks &bull; Elemen Rangka Ruang (3D Space Frame)</div>
+      <h1 class="header-title">Peraga Interaktif Penurunan Matriks Kekakuan Lokal <span class="math">[k<sub>M</sub>]</span> (12 &times; 12)</h1>
+    </div>
+    <div class="header-controls">
+      <a id="homeBackLink" href="/" hidden style="color:var(--text-header-muted); text-decoration:none; font-size:12px; padding:4px 8px; border:1px solid rgba(255,255,255,0.18); border-radius:3px;">&larr; rizki haikal</a>
+      <div class="ctrl-group" title="Sesuaikan nama titik ujung elemen dengan slide kuliah atau buku Weaver & Gere">
+        <button id="btnNodeIJ" class="active" onclick="setNodeNotation('ij')">Notasi Slide (<span class="math-var">i</span> &ndash; <span class="math-var">j</span>)</button>
+        <button id="btnNodeJK" onclick="setNodeNotation('jk')">Weaver &amp; Gere (<span class="math-var">j</span> &ndash; <span class="math-var">k</span>)</button>
+      </div>
+      <div class="ctrl-group" title="Pilih tampilan rumus simbolik atau angka nyata profil baja WF">
+        <button id="btnModeSym" class="active" onclick="setValueMode('symbolic')">Rumus Simbolik</button>
+        <button id="btnModeNum" onclick="setValueMode('numeric')">Angka Nyata (Baja WF)</button>
+      </div>
+      <div class="ctrl-group">
+        <button id="btnThemeLight" class="active" onclick="setTheme('light')">Kertas Terang</button>
+        <button id="btnThemeDark" onclick="setTheme('dark')">Proyektor Gelap</button>
+      </div>
+    </div>
+  </header>
+
+  <main class="page-wrap">
+    <div class="mode-tabs">
+      <div class="tab-list">
+        <button id="tabBtnExplore" class="tab-btn active" onclick="switchTab('explore')">1. Eksplorasi Intuitif per DOF &amp; Matriks [k]</button>
+        <button id="tabBtnPlates" class="tab-btn" onclick="switchTab('plates')">2. Lembar 12 Gambar Referensi (Kasus 1&ndash;12)</button>
+        <button id="tabBtnSuper" class="tab-btn" onclick="switchTab('super')">3. Laboratorium Superposisi &amp; Gerak Benda Kaku</button>
+      </div>
+      <div style="font-size:11.5px; color:var(--text-muted); padding-bottom:4px;">
+        Klik tombol <kbd>&larr;</kbd> <kbd>&rarr;</kbd> (atau <i>pointer</i> presentasi) untuk berpindah kasus (1)&ndash;(12)
+      </div>
+    </div>
+
+    <!-- ==================== VIEW 1: INTUITIVE EXPLORER ==================== -->
+    <section id="viewExplore">
+
+      <!-- 3-Step Core Intuition Banner -->
+      <div class="concept-ribbon">
+        <div class="steps-inline">
+          <span class="step-pill"><span class="step-num">1</span> <strong>Jepit Penuh</strong> ke-12 arah di ujung <span class="math-var" id="stepNode1">i</span> &amp; <span class="math-var" id="stepNode2">j</span></span>
+          <span style="color:var(--text-muted);">&rarr;</span>
+          <span class="step-pill"><span class="step-num">2</span> <strong>Gerakkan 1 DOF saja</strong> sebesar <span class="math" id="stepActiveDof"><i>u<sub>i</sub></i> = 1</span> (11 DOF lain = 0)</span>
+          <span style="color:var(--text-muted);">&rarr;</span>
+          <span class="step-pill"><span class="step-num">3</span> <strong>Reaksi Tumpuan</strong> yang timbul langsung menjadi isi <strong id="stepActiveCol">Kolom 1</strong> matriks <span class="math">[k<sub>M</sub>]</span></span>
+        </div>
+        <div class="math" style="font-size:13px; white-space:nowrap; background:var(--bg-subtle); padding:4px 10px; border:1px solid var(--border-light); border-radius:2px;">
+          {<i>f<sub>M</sub></i>} = [<i>k<sub>M</sub></i>]{<i>d<sub>M</sub></i>} &nbsp;&rArr;&nbsp; <span id="liveEqShort">{<i>f<sub>M</sub></i>} = {Kolom 1}</span>
+        </div>
+      </div>
+
+      <!-- 12 DOF Selector Grouped by Node with Plain Physical Labels -->
+      <div class="dof-strip">
+        <div class="dof-node-box">
+          <div class="dof-node-head">
+            <span id="lblGroupNode1">Titik Awal i &mdash; Pilih 1 Gerakan Satuan (&Delta; = 1)</span>
+            <span>Kasus (1)&ndash;(6)</span>
+          </div>
+          <div class="dof-buttons" id="dofBtnsNode1"></div>
+        </div>
+        <div class="dof-node-box">
+          <div class="dof-node-head">
+            <span id="lblGroupNode2">Titik Ujung j &mdash; Pilih 1 Gerakan Satuan (&Delta; = 1)</span>
+            <span>Kasus (7)&ndash;(12)</span>
+          </div>
+          <div class="dof-buttons" id="dofBtnsNode2"></div>
+        </div>
+      </div>
+
+      <div class="split-grid">
+        <!-- LEFT: 3D Visual Apparatus + Plain-Indonesian Physical Story -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title" id="diagramPanelTitle">Kasus (1) &mdash; Dorong Aksial u_i = 1</span>
+            <span id="mechBadge" class="mech-tag axial">Batang Aksial (2 DOF)</span>
+          </div>
+
+          <div class="canvas-toolbar">
+            <div style="display:flex; align-items:center; gap:6px; flex-wrap:wrap;">
+              <span style="color:var(--text-muted); font-weight:600;">Kamera:</span>
+              <div class="seg-bar">
+                <button id="camOblique" class="active" onclick="setCameraPreset('oblique')" title="Persis sudut pandang buku teks Weaver & Gere">Buku Teks</button>
+                <button id="camIso" onclick="setCameraPreset('iso')" title="Sudut pandang ruang 3D isometrik">Ruang 3D</button>
+                <button id="camXY" onclick="setCameraPreset('xy')" title="Lihat lurus dari depan (Bidang Vertikal x_M - y_M)">Depan (x&#x2098;&ndash;y&#x2098;)</button>
+                <button id="camXZ" onclick="setCameraPreset('xz')" title="Lihat lurus dari atas (Bidang Horizontal x_M - z_M)">Atas (x&#x2098;&ndash;z&#x2098;)</button>
+              </div>
+            </div>
+            <div style="display:flex; align-items:center; gap:9px; flex-wrap:wrap;">
+              <label style="display:inline-flex; align-items:center; gap:4px; cursor:pointer;" title="Tampilkan wujud balok 3D berpenampang agar arah lentur dan puntir torsi langsung terlihat jelas">
+                <input type="checkbox" id="chkPrism3D" checked onchange="togglePrism3D(this.checked)" />
+                <span>Balok 3D</span>
+              </label>
+              <div class="seg-bar" title="Buku Teks: semua panah ke sumbu positif dengan tanda +/-. Arah Fisik: panah menunjuk arah dorong/tarik/putar sebenarnya.">
+                <button id="convTextbook" class="active" onclick="setArrowConvention('textbook')">Panah Buku (+/&minus;)</button>
+                <button id="convPhysical" onclick="setArrowConvention('physical')">Arah Reaksi Asli</button>
+              </div>
+            </div>
+          </div>
+
+          <div class="canvas-wrap">
+            <canvas id="mainCanvas"></canvas>
+            <div class="canvas-top-overlay">
+              <div class="canvas-badge" id="projIndicator">Sudut Pandang: Oblique Buku Teks (Geser kanvas untuk putar 3D)</div>
+              <div class="canvas-badge" id="convExplainBadge">Panah searah sumbu (+); tanda (&minus;) berarti melawan sumbu</div>
+            </div>
+            <div class="convention-note">
+              <div class="legend-strip">
+                <span><strong style="color:var(--canvas-force);">&rarr;</strong> Gaya Reaksi (<span class="math-var">F</span>)</span>
+                <span><strong style="color:var(--canvas-moment);">&rarr;&rarr; &#8634;</strong> Momen Jepit (<span class="math-var">M</span> + arah putar tangan kanan)</span>
+                <span><strong style="color:var(--canvas-disp);">1</strong> Gerakan Satuan Aktif</span>
+              </div>
+            </div>
+          </div>
+
+          <!-- Tactile Displacement Slider + Quick Pair Comparison -->
+          <div class="tactile-bar">
+            <div style="display:flex; align-items:center; gap:8px; flex-wrap:wrap;">
+              <button id="btnPlayAnim" class="btn-formal" onclick="toggleAnimation()">Gerakkan Otomatis (0 &rarr; 1)</button>
+              <span style="color:var(--text-muted); font-weight:600;">Uji Tarik/Putar Manual (&Delta;):</span>
+              <input type="range" id="ampSlider" min="0" max="100" value="100" style="width:125px;" oninput="onAmpInput(this.value)" />
+              <span id="ampReadout" class="mono" style="font-weight:700; min-width:36px;">1.00</span>
+            </div>
+            <div style="display:flex; gap:5px;" id="quickCompareBtns"></div>
+          </div>
+
+          <!-- Plain-Language Physical Story + Equilibrium Intuition -->
+          <div class="intuition-card" id="intuitionContent"></div>
+        </div>
+
+        <!-- RIGHT: 4 Simple Sub-Elements Decomposition + 12x12 Matrix -->
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Peta Matriks Kekakuan Lokal <span class="math">[k<sub>M</sub>]</span> (12 &times; 12)</span>
+            <label style="display:inline-flex; align-items:center; gap:5px; font-size:11.5px; cursor:pointer;">
+              <input type="checkbox" id="chkSymmetry" checked onchange="toggleSymmetry(this.checked)" />
+              <span>Tunjukkan Pasangan Simetris (<span class="math-var">k<sub>pq</sub> = k<sub>qp</sub></span>)</span>
+            </label>
+          </div>
+
+          <!-- Decomposition into 4 Familiar 1D/2D Elements -->
+          <div class="decomp-bar">
+            <div style="font-size:11.5px; color:var(--text-secondary);">
+              <strong>Cara Mudah Membaca Matriks 12&times;12:</strong> Elemen ruang 3D hanyalah gabungan <strong>4 elemen sederhana yang tidak saling mengganggu</strong> (klik untuk menyaring):
+            </div>
+            <div class="decomp-cards">
+              <button id="fltAll" class="decomp-btn all active" onclick="setMechFilter('all')">
+                <div><strong>Semua (12&times;12)</strong></div>
+                <div style="color:var(--text-muted); font-size:10px;">40 suku aktif, 104 nol</div>
+              </button>
+              <button id="fltAxial" class="decomp-btn axial" onclick="setMechFilter('axial')">
+                <div><strong>1. Aksial (2&times;2)</strong></div>
+                <div style="color:var(--text-muted); font-size:10px;">DOF 1, 7 (<i>EA<sub>x</sub>/L</i>)</div>
+              </button>
+              <button id="fltTorsion" class="decomp-btn torsion" onclick="setMechFilter('torsion')">
+                <div><strong>2. Torsi (2&times;2)</strong></div>
+                <div style="color:var(--text-muted); font-size:10px;">DOF 4, 10 (<i>GI<sub>x</sub>/L</i>)</div>
+              </button>
+              <button id="fltBendZ" class="decomp-btn bendZ" onclick="setMechFilter('bendZ')">
+                <div><strong>3. Balok Vertikal (4&times;4)</strong></div>
+                <div style="color:var(--text-muted); font-size:10px;">Bidang <i>x<sub>M</sub>&ndash;y<sub>M</sub></i> (<i>EI<sub>z</sub></i>)</div>
+              </button>
+              <button id="fltBendY" class="decomp-btn bendY" onclick="setMechFilter('bendY')">
+                <div><strong>4. Balok Horizontal (4&times;4)</strong></div>
+                <div style="color:var(--text-muted); font-size:10px;">Bidang <i>x<sub>M</sub>&ndash;z<sub>M</sub></i> (<i>EI<sub>y</sub></i>)</div>
+              </button>
+            </div>
+          </div>
+
+          <!-- Numeric Steel Section Bar -->
+          <div id="numericPanel" class="numeric-params">
+            <div style="display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:8px;">
+              <strong>Parameter Penampang Baja (Satuan: kN, m, rad):</strong>
+              <div>
+                Profil:
+                <select id="presetSteel" onchange="applySteelPreset(this.value)">
+                  <option value="wf300">WF 300&times;150&times;6.5&times;9 (L = 4.0 m)</option>
+                  <option value="wf400">WF 400&times;200&times;8&times;13 (L = 6.0 m)</option>
+                  <option value="hb250">H-Beam 250&times;250&times;9&times;14 (L = 3.5 m)</option>
+                </select>
+              </div>
+            </div>
+            <div class="param-grid">
+              <div class="param-field"><label>L (m)</label><input type="number" id="inpL" step="0.5" min="0.5" value="4.0" oninput="updateNumericParams()" /></div>
+              <div class="param-field"><label>E (GPa)</label><input type="number" id="inpE" step="5" min="10" value="200" oninput="updateNumericParams()" /></div>
+              <div class="param-field"><label>G (GPa)</label><input type="number" id="inpG" step="1" min="10" value="77" oninput="updateNumericParams()" /></div>
+              <div class="param-field"><label>A_x (cm&sup2;)</label><input type="number" id="inpAx" step="1" value="46.78" oninput="updateNumericParams()" /></div>
+              <div class="param-field"><label>I_x / J (cm&sup4;)</label><input type="number" id="inpIx" step="0.5" value="13.6" oninput="updateNumericParams()" /></div>
+              <div class="param-field"><label>I_y (cm&sup4;)</label><input type="number" id="inpIy" step="10" value="508" oninput="updateNumericParams()" /></div>
+              <div class="param-field"><label>I_z (cm&sup4;)</label><input type="number" id="inpIz" step="100" value="7210" oninput="updateNumericParams()" /></div>
+            </div>
+          </div>
+
+          <!-- Live Hover Meaning Bar -->
+          <div class="cell-inspector" id="cellInspector">
+            <span>Arahkan kursor ke sel matriks mana pun untuk membaca arti fisiknya dan menyorot panahnya pada balok 3D.</span>
+          </div>
+
+          <div class="matrix-scroll">
+            <table class="k-matrix" id="stiffnessTable"></table>
+          </div>
+
+          <!-- Extracted 2x2 or 4x4 Submatrix of Active Mechanism -->
+          <div class="submatrix-box" id="submatrixBox"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 2: 12-CASE PLATES ==================== -->
+    <section id="viewPlates" class="hidden">
+      <div style="margin-bottom:10px; font-size:13px; color:var(--text-secondary);">
+        Rekonstruksi tajam sesuai tata letak kedua gambar referensi kuliah (Kasus 1&ndash;6 pada Node Awal dan Kasus 7&ndash;12 pada Node Ujung). <strong>Klik gambar mana saja</strong> untuk melihat penjelasan fisik &amp; posisi kolom matriksnya.
+      </div>
+      <div class="plates-wrapper">
+        <div class="plate-card">
+          <div class="plate-grid" id="plateGrid1"></div>
+          <div class="plate-caption" id="plateCaption1"></div>
+        </div>
+        <div class="plate-card">
+          <div class="plate-grid" id="plateGrid2"></div>
+          <div class="plate-caption" id="plateCaption2"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ==================== VIEW 3: SUPERPOSITION ==================== -->
+    <section id="viewSuper" class="hidden">
+      <div class="super-grid">
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Kombinasi Perpindahan <span class="math">{d<sub>M</sub>}</span></span>
+            <button class="btn-formal" onclick="resetSuperposition()">Nolkan Semua</button>
+          </div>
+          <div style="padding:8px 12px;" id="superSliders"></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Wujud Deformasi Gabungan <span class="math">{f<sub>M</sub>} = [k<sub>M</sub>]{d<sub>M</sub>}</span></span>
+            <div class="seg-bar">
+              <button onclick="setSuperCam('oblique')" id="supCamObl" class="active">Buku Teks</button>
+              <button onclick="setSuperCam('iso')" id="supCamIso">Ruang 3D</button>
+              <button onclick="setSuperCam('xy')" id="supCamXY">Depan (x&#x2098;&ndash;y&#x2098;)</button>
+              <button onclick="setSuperCam('xz')" id="supCamXZ">Atas (x&#x2098;&ndash;z&#x2098;)</button>
+            </div>
+          </div>
+          <div class="canvas-wrap" style="height:365px;">
+            <canvas id="superCanvas"></canvas>
+          </div>
+          <div style="padding:10px 12px; border-top:1px solid var(--border-light);">
+            <div style="font-size:11.5px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin-bottom:6px;">
+              Uji Cepat Konsep Kelas (Bukti Keseimbangan Matriks):
+            </div>
+            <div style="display:grid; grid-template-columns:1fr 1fr; gap:6px;">
+              <button class="preset-btn" onclick="applySuperPreset('rigid_y')">
+                <strong>1. Geser Kaku Naik Bersama (v<sub>1</sub> = 1, v<sub>2</sub> = 1)</strong><br/>
+                <span style="font-size:11px; color:var(--text-muted);">Batang naik tanpa melengkung &rarr; Semua gaya = 0!</span>
+              </button>
+              <button class="preset-btn" onclick="applySuperPreset('rigid_rot_z')">
+                <strong>2. Putar Kaku Bidang Vertikal (&theta;<sub>z</sub> = 1/L, v<sub>2</sub> = 1)</strong><br/>
+                <span style="font-size:11px; color:var(--text-muted);">Batang miring lurus tanpa lentur &rarr; Semua gaya = 0!</span>
+              </button>
+              <button class="preset-btn" onclick="applySuperPreset('rigid_rot_y')">
+                <strong>3. Putar Kaku Bidang Horizontal (&theta;<sub>y</sub> = +1/L, w<sub>2</sub> = &minus;1)</strong><br/>
+                <span style="font-size:11px; color:var(--text-muted);">Bukti mengapa +&theta;<sub>y</sub> menggeser ujung ke arah &minus;z<sub>M</sub>!</span>
+              </button>
+              <button class="preset-btn" onclick="applySuperPreset('biaxial')">
+                <strong>4. Lentur Dua Arah + Puntir Serentak</strong><br/>
+                <span style="font-size:11px; color:var(--text-muted);">Superposisi v<sub>2</sub> + w<sub>2</sub> + &theta;<sub>x2</sub> bekerja independen</span>
+              </button>
+            </div>
+          </div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-header">
+            <span class="panel-title">Resultan Gaya Ujung <span class="math">{f<sub>M</sub>}</span></span>
+          </div>
+          <div style="padding:6px 10px;">
+            <table class="reaction-table" id="superReactionTable"></table>
+            <div id="equilibriumCheck" style="margin-top:8px; padding:8px 10px; background:var(--mech-bendy-bg); border-left:3px solid var(--mech-bendy); font-size:12px;"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script>
+    // =========================================================================
+    // STATE & DATA MODEL
+    // =========================================================================
+    const state = {
+      activeTab: 'explore',
+      activeCase: 1,
+      hoveredCell: null,
+      nodeNotation: 'ij',
+      valueMode: 'symbolic',
+      theme: 'light',
+      cameraMode: 'oblique',
+      yaw: -0.60,
+      pitch: 0.40,
+      superCameraMode: 'oblique',
+      superYaw: -0.60,
+      superPitch: 0.40,
+      showPrism3D: true,
+      arrowConvention: 'textbook',
+      mechFilter: 'all',
+      showSymmetry: true,
+      amplitude: 1.0,
+      animating: false,
+      animRaf: null,
+      sec: { L: 4.0, E: 200, G: 77, Ax: 46.78, Ix: 13.6, Iy: 508, Iz: 7210 },
+      superD: [0,0,0,0,0,0, 0,0,0,0,0,0]
+    };
+
+    function getNodeNames() {
+      return state.nodeNotation === 'ij' ? ['i', 'j'] : ['j', 'k'];
+    }
+
+    function getDofMeta(idx0) {
+      const [n1, n2] = getNodeNames();
+      const nd = idx0 < 6 ? n1 : n2;
+      const loc = idx0 % 6;
+      return [
+        { sym: 'u', sub: nd, html: `<i>u</i><sub>${nd}</sub>`, fSym: 'F', fSub: `x${nd}`, mech: 'axial', axis: 'x', isRot: false, shortDesc: 'Geser x_M', actionName: `Geser Aksial Searah +x_M` },
+        { sym: 'v', sub: nd, html: `<i>v</i><sub>${nd}</sub>`, fSym: 'F', fSub: `y${nd}`, mech: 'bendZ', axis: 'y', isRot: false, shortDesc: 'Angkat y_M', actionName: `Angkat Vertikal Searah +y_M` },
+        { sym: 'w', sub: nd, html: `<i>w</i><sub>${nd}</sub>`, fSym: 'F', fSub: `z${nd}`, mech: 'bendY', axis: 'z', isRot: false, shortDesc: 'Geser z_M', actionName: `Geser Samping Searah +z_M` },
+        { sym: '\u03B8', sub: `x${nd}`, html: `<i>&theta;</i><sub>x${nd}</sub>`, fSym: 'M', fSub: `x${nd}`, mech: 'torsion', axis: 'x', isRot: true, shortDesc: 'Puntir x_M', actionName: `Puntir Torsi Sumbu +x_M` },
+        { sym: '\u03B8', sub: `y${nd}`, html: `<i>&theta;</i><sub>y${nd}</sub>`, fSym: 'M', fSub: `y${nd}`, mech: 'bendY', axis: 'y', isRot: true, shortDesc: 'Putar y_M', actionName: `Putar Lentur Sumbu +y_M` },
+        { sym: '\u03B8', sub: `z${nd}`, html: `<i>&theta;</i><sub>z${nd}</sub>`, fSym: 'M', fSub: `z${nd}`, mech: 'bendZ', axis: 'z', isRot: true, shortDesc: 'Putar z_M', actionName: `Putar Lentur Sumbu +z_M` }
+      ][loc];
+    }
+
+    function getSymbolicEntry(r, c) {
+      const map = {
+        '0,0': { sign:  1, coeff: 1,  prop: 'EAx', lPow: 1, mech: 'axial' },
+        '6,0': { sign: -1, coeff: 1,  prop: 'EAx', lPow: 1, mech: 'axial' },
+        '0,6': { sign: -1, coeff: 1,  prop: 'EAx', lPow: 1, mech: 'axial' },
+        '6,6': { sign:  1, coeff: 1,  prop: 'EAx', lPow: 1, mech: 'axial' },
+
+        '3,3': { sign:  1, coeff: 1,  prop: 'GIx', lPow: 1, mech: 'torsion' },
+        '9,3': { sign: -1, coeff: 1,  prop: 'GIx', lPow: 1, mech: 'torsion' },
+        '3,9': { sign: -1, coeff: 1,  prop: 'GIx', lPow: 1, mech: 'torsion' },
+        '9,9': { sign:  1, coeff: 1,  prop: 'GIx', lPow: 1, mech: 'torsion' },
+
+        '1,1':  { sign:  1, coeff: 12, prop: 'EIz', lPow: 3, mech: 'bendZ' },
+        '5,1':  { sign:  1, coeff: 6,  prop: 'EIz', lPow: 2, mech: 'bendZ' },
+        '7,1':  { sign: -1, coeff: 12, prop: 'EIz', lPow: 3, mech: 'bendZ' },
+        '11,1': { sign:  1, coeff: 6,  prop: 'EIz', lPow: 2, mech: 'bendZ' },
+
+        '1,5':  { sign:  1, coeff: 6,  prop: 'EIz', lPow: 2, mech: 'bendZ' },
+        '5,5':  { sign:  1, coeff: 4,  prop: 'EIz', lPow: 1, mech: 'bendZ' },
+        '7,5':  { sign: -1, coeff: 6,  prop: 'EIz', lPow: 2, mech: 'bendZ' },
+        '11,5': { sign:  1, coeff: 2,  prop: 'EIz', lPow: 1, mech: 'bendZ' },
+
+        '1,7':  { sign: -1, coeff: 12, prop: 'EIz', lPow: 3, mech: 'bendZ' },
+        '5,7':  { sign: -1, coeff: 6,  prop: 'EIz', lPow: 2, mech: 'bendZ' },
+        '7,7':  { sign:  1, coeff: 12, prop: 'EIz', lPow: 3, mech: 'bendZ' },
+        '11,7': { sign: -1, coeff: 6,  prop: 'EIz', lPow: 2, mech: 'bendZ' },
+
+        '1,11':  { sign:  1, coeff: 6, prop: 'EIz', lPow: 2, mech: 'bendZ' },
+        '5,11':  { sign:  1, coeff: 2, prop: 'EIz', lPow: 1, mech: 'bendZ' },
+        '7,11':  { sign: -1, coeff: 6, prop: 'EIz', lPow: 2, mech: 'bendZ' },
+        '11,11': { sign:  1, coeff: 4, prop: 'EIz', lPow: 1, mech: 'bendZ' },
+
+        '2,2':  { sign:  1, coeff: 12, prop: 'EIy', lPow: 3, mech: 'bendY' },
+        '4,2':  { sign: -1, coeff: 6,  prop: 'EIy', lPow: 2, mech: 'bendY' },
+        '8,2':  { sign: -1, coeff: 12, prop: 'EIy', lPow: 3, mech: 'bendY' },
+        '10,2': { sign: -1, coeff: 6,  prop: 'EIy', lPow: 2, mech: 'bendY' },
+
+        '2,4':  { sign: -1, coeff: 6,  prop: 'EIy', lPow: 2, mech: 'bendY' },
+        '4,4':  { sign:  1, coeff: 4,  prop: 'EIy', lPow: 1, mech: 'bendY' },
+        '8,4':  { sign:  1, coeff: 6,  prop: 'EIy', lPow: 2, mech: 'bendY' },
+        '10,4': { sign:  1, coeff: 2,  prop: 'EIy', lPow: 1, mech: 'bendY' },
+
+        '2,8':  { sign: -1, coeff: 12, prop: 'EIy', lPow: 3, mech: 'bendY' },
+        '4,8':  { sign:  1, coeff: 6,  prop: 'EIy', lPow: 2, mech: 'bendY' },
+        '8,8':  { sign:  1, coeff: 12, prop: 'EIy', lPow: 3, mech: 'bendY' },
+        '10,8': { sign:  1, coeff: 6,  prop: 'EIy', lPow: 2, mech: 'bendY' },
+
+        '2,10':  { sign: -1, coeff: 6, prop: 'EIy', lPow: 2, mech: 'bendY' },
+        '4,10':  { sign:  1, coeff: 2, prop: 'EIy', lPow: 1, mech: 'bendY' },
+        '8,10':  { sign:  1, coeff: 6, prop: 'EIy', lPow: 2, mech: 'bendY' },
+        '10,10': { sign:  1, coeff: 4, prop: 'EIy', lPow: 1, mech: 'bendY' }
+      };
+      return map[`${r},${c}`] || null;
+    }
+
+    function evalNumericEntry(entry) {
+      if (!entry) return 0;
+      const { L, E, G, Ax, Ix, Iy, Iz } = state.sec;
+      let num = 0;
+      if (entry.prop === 'EAx') num = (E * 1e6) * (Ax * 1e-4);
+      else if (entry.prop === 'GIx') num = (G * 1e6) * (Ix * 1e-8);
+      else if (entry.prop === 'EIy') num = (E * 1e6) * (Iy * 1e-8);
+      else if (entry.prop === 'EIz') num = (E * 1e6) * (Iz * 1e-8);
+      return entry.sign * entry.coeff * num / Math.pow(L, entry.lPow);
+    }
+
+    function formatNum(val) {
+      const a = Math.abs(val);
+      if (a < 1e-7) return '0';
+      const s = val < 0 ? '\u2212' : '';
+      if (a >= 100000) return s + (a / 1000).toFixed(0) + 'k';
+      if (a >= 1000) return s + a.toFixed(0);
+      if (a >= 100) return s + a.toFixed(1);
+      return s + a.toFixed(2);
+    }
+
+    function renderSymbolicHTML(entry, forceUnsigned) {
+      if (!entry) return '0';
+      const signHTML = (!forceUnsigned && entry.sign < 0) ? '<span class="sign-prefix">&minus;</span>' : '';
+      const cStr = entry.coeff === 1 ? '' : String(entry.coeff);
+      const pMap = { EAx: '<i>EA</i><sub>x</sub>', GIx: '<i>GI</i><sub>x</sub>', EIz: '<i>EI</i><sub>z</sub>', EIy: '<i>EI</i><sub>y</sub>' };
+      const denHTML = entry.lPow === 1 ? '<i>L</i>' : `<i>L</i><sup>${entry.lPow}</sup>`;
+      return `${signHTML}<span class="frac"><span class="num">${cStr}${pMap[entry.prop]}</span><span class="den">${denHTML}</span></span>`;
+    }
+
+    // Plain-Indonesian explanation of ANY individual matrix cell k[r][c]
+    function explainMatrixCell(r, c) {
+      const rm = getDofMeta(r), cm = getDofMeta(c);
+      const [n1, n2] = getNodeNames();
+      const rNode = r < 6 ? n1 : n2;
+      const cNode = c < 6 ? n1 : n2;
+      const entry = getSymbolicEntry(r, c);
+
+      if (!entry) {
+        return `<strong><i>k</i><sub>${r+1},${c+1}</sub> = 0</strong> &mdash; Tidak ada kopel: menggerakkan ${cm.html} (${cm.shortDesc}) tidak menimbulkan ${rm.isRot ? 'momen' : 'gaya'} ${rm.fSym}<sub>${rm.fSub}</sub> karena bekerja pada bidang/mekanisme yang saling tegak lurus &amp; independen.`;
+      }
+
+      const dirMap = {
+        x: entry.sign > 0 ? `searah +<i>x<sub>M</sub></i> (ke kanan)` : `melawan sumbu, yaitu ke arah &minus;<i>x<sub>M</sub></i> (ke kiri)`,
+        y: entry.sign > 0 ? `searah +<i>y<sub>M</sub></i> (ke atas)` : `melawan sumbu, yaitu ke arah &minus;<i>y<sub>M</sub></i> (ke bawah)`,
+        z: entry.sign > 0 ? `searah +<i>z<sub>M</sub></i> (keluar bidang/depan)` : `melawan sumbu, yaitu ke arah &minus;<i>z<sub>M</sub></i> (masuk bidang/belakang)`
+      };
+      const rotSense = {
+        x: entry.sign > 0 ? `puntir positif +<i>x<sub>M</sub></i>` : `puntir penahan arah &minus;<i>x<sub>M</sub></i>`,
+        y: entry.sign > 0 ? `putar positif +<i>y<sub>M</sub></i>` : `putar penahan arah &minus;<i>y<sub>M</sub></i>`,
+        z: entry.sign > 0 ? `putar berlawanan jarum jam (+<i>z<sub>M</sub></i>)` : `putar searah jarum jam (&minus;<i>z<sub>M</sub></i>)`
+      };
+      const actSense = rm.isRot ? rotSense[rm.axis] : dirMap[rm.axis];
+      const symVal = state.valueMode === 'symbolic' ? renderSymbolicHTML(entry, false) : `<span class="mono">${formatNum(evalNumericEntry(entry))}</span>`;
+      return `<strong><i>k</i><sub>${r+1},${c+1}</sub> = ${symVal}</strong> &mdash; ${rm.isRot ? 'Momen jepit' : 'Gaya reaksi'} <b>${rm.fSym}<sub>${rm.fSub}</sub></b> di titik <i>${rNode}</i> (${actSense}) akibat aktivasi satuan <b>${cm.html} = 1</b> di titik <i>${cNode}</i>.`;
+    }
+
+    // =========================================================================
+    // 3D PROJECTION & INTUITIVE CANVAS GRAPHICS
+    // =========================================================================
+    function project3D(x, y, z, camMode, yaw, pitch, scale, ox, oy) {
+      if (camMode === 'oblique') {
+        const angle = 52 * Math.PI / 180, kz = 0.68;
+        return { x: ox + scale * (x - kz * z * Math.cos(angle)), y: oy + scale * (-y + kz * z * Math.sin(angle)) };
+      } else if (camMode === 'xy') {
+        return { x: ox + scale * x, y: oy - scale * y };
+      } else if (camMode === 'xz') {
+        return { x: ox + scale * x, y: oy + scale * z };
+      } else {
+        const cx = x - 0.5, cy = y, cz = z;
+        const cosY = Math.cos(yaw), sinY = Math.sin(yaw);
+        const cosP = Math.cos(pitch), sinP = Math.sin(pitch);
+        const x1 = cx * cosY + cz * sinY;
+        const z1 = -cx * sinY + cz * cosY;
+        const y2 = cy * cosP - z1 * sinP;
+        return { x: ox + scale * (x1 + 0.5 * cosY), y: oy - scale * y2 };
+      }
+    }
+
+    function getThemeColors() {
+      const cs = getComputedStyle(document.documentElement);
+      const g = k => cs.getPropertyValue(k).trim();
+      return {
+        bg: g('--canvas-bg'), grid: g('--canvas-grid'), floor: g('--canvas-floor'),
+        axis: g('--canvas-axis'), undef: g('--canvas-undef'), beam: g('--canvas-beam'),
+        prismTop: g('--canvas-prism-top'), prismSide: g('--canvas-prism-side'),
+        curtainY: g('--canvas-curtain-y'), curtainZ: g('--canvas-curtain-z'),
+        force: g('--canvas-force'), moment: g('--canvas-moment'), disp: g('--canvas-disp'),
+        clamp: g('--canvas-clamp'), labelBg: g('--canvas-label-bg'),
+        text: g('--text-main'), muted: g('--text-muted')
+      };
+    }
+
+    function hermite(xi) {
+      const x2 = xi * xi, x3 = x2 * xi;
+      return { H1: 1 - 3 * x2 + 2 * x3, H2: xi - 2 * x2 + x3, H3: 3 * x2 - 2 * x3, H4: -x2 + x3 };
+    }
+
+    // Draw 3D circular right-hand-rule curl ring around axis ('x', 'y', or 'z')!
+    // Makes double-headed moment arrows immediately understandable to students!
+    function draw3DCurlRing(ctx, P, cx, cy, cz, axis, senseSign, radius, color) {
+      const steps = 26;
+      const aStart = -0.75 * Math.PI;
+      const aEnd = 0.85 * Math.PI;
+      const pts = [];
+      for (let i = 0; i <= steps; i++) {
+        const t = i / steps;
+        const ang = senseSign > 0 ? (aStart + t * (aEnd - aStart)) : (aEnd - t * (aEnd - aStart));
+        const c = radius * Math.cos(ang), s = radius * Math.sin(ang);
+        // Right-hand rule basis:
+        // +x: +y -> +z
+        // +y: +z -> +x
+        // +z: +x -> +y
+        let px = cx, py = cy, pz = cz;
+        if (axis === 'x') { py += c; pz += s; }
+        else if (axis === 'y') { pz += c; px += s; }
+        else { px += c; py += s; }
+        pts.push(P(px, py, pz));
+      }
+      ctx.save();
+      ctx.strokeStyle = color;
+      ctx.fillStyle = color;
+      ctx.globalAlpha = 0.72;
+      ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      pts.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      ctx.stroke();
+
+      // Tiny tangent arrowhead at end of curl ring
+      const pLast = pts[pts.length - 1], pPrev = pts[pts.length - 3];
+      const dx = pLast.x - pPrev.x, dy = pLast.y - pPrev.y, len = Math.hypot(dx, dy);
+      if (len > 1) {
+        const ux = dx / len, uy = dy / len, nx = -uy, ny = ux;
+        ctx.beginPath();
+        ctx.moveTo(pLast.x + ux * 2, pLast.y + uy * 2);
+        ctx.lineTo(pLast.x - ux * 5 + nx * 2.8, pLast.y - uy * 5 + ny * 2.8);
+        ctx.lineTo(pLast.x - ux * 5 - nx * 2.8, pLast.y - uy * 5 - ny * 2.8);
+        ctx.closePath();
+        ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawVectorArrow2D(ctx, x1, y1, x2, y2, isDouble, color, lineWidth, highlight) {
+      const dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy);
+      if (len < 2) return;
+      const ux = dx / len, uy = dy / len, px = -uy, py = ux;
+      const headLen = Math.min(10.5, len * 0.35), headW = headLen * 0.42;
+
+      ctx.save();
+      if (highlight) { ctx.shadowColor = color; ctx.shadowBlur = 9; lineWidth += 0.9; }
+      ctx.strokeStyle = color; ctx.fillStyle = color; ctx.lineWidth = lineWidth; ctx.lineCap = 'round';
+
+      const shaftEnd = isDouble ? (len - headLen * 1.55) : (len - headLen * 0.8);
+      ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x1 + ux * Math.max(0, shaftEnd), y1 + uy * Math.max(0, shaftEnd)); ctx.stroke();
+
+      ctx.beginPath(); ctx.moveTo(x2, y2);
+      ctx.lineTo(x2 - ux * headLen + px * headW, y2 - uy * headLen + py * headW);
+      ctx.lineTo(x2 - ux * headLen - px * headW, y2 - uy * headLen - py * headW);
+      ctx.closePath(); ctx.fill();
+
+      if (isDouble && len > headLen * 1.8) {
+        const off = headLen * 0.78, tx = x2 - ux * off, ty = y2 - uy * off;
+        ctx.beginPath(); ctx.moveTo(tx, ty);
+        ctx.lineTo(tx - ux * headLen + px * headW, ty - uy * headLen + py * headW);
+        ctx.lineTo(tx - ux * headLen - px * headW, ty - uy * headLen - py * headW);
+        ctx.closePath(); ctx.fill();
+      }
+      ctx.restore();
+    }
+
+    function drawCanvasFraction(ctx, cx, cy, entry, colors, compact, forceUnsigned, highlight) {
+      ctx.save();
+      const baseSize = compact ? 10.5 : 13, subSize = compact ? 8 : 9.5;
+      if (state.valueMode === 'numeric') {
+        let val = evalNumericEntry(entry);
+        if (forceUnsigned) val = Math.abs(val);
+        const txt = formatNum(val * state.amplitude);
+        ctx.font = `700 ${compact ? 10 : 12}px Consolas, monospace`;
+        const w = ctx.measureText(txt).width;
+        ctx.fillStyle = colors.labelBg;
+        ctx.fillRect(cx - w / 2 - 4, cy - 9, w + 8, 18);
+        if (highlight) { ctx.strokeStyle = colors.force; ctx.lineWidth = 1.4; ctx.strokeRect(cx - w / 2 - 4, cy - 9, w + 8, 18); }
+        ctx.fillStyle = colors.text; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+        ctx.fillText(txt, cx, cy);
+        ctx.restore();
+        return;
+      }
+
+      const showMinus = !forceUnsigned && entry.sign < 0;
+      const cStr = entry.coeff === 1 ? '' : String(entry.coeff);
+      const pInfo = { EAx: ['EA','x'], GIx: ['GI','x'], EIy: ['EI','y'], EIz: ['EI','z'] }[entry.prop];
+
+      ctx.font = `600 ${baseSize}px "Cambria Math", "Times New Roman", serif`;
+      const wCoeff = cStr ? ctx.measureText(cStr).width : 0;
+      ctx.font = `italic 600 ${baseSize}px "Cambria Math", "Times New Roman", serif`;
+      const wMain = ctx.measureText(pInfo[0]).width;
+      const wL = ctx.measureText('L').width;
+      ctx.font = `italic 600 ${subSize}px "Cambria Math", "Times New Roman", serif`;
+      const wSub = ctx.measureText(pInfo[1]).width;
+      const supStr = entry.lPow > 1 ? String(entry.lPow) : '';
+      const wSup = supStr ? ctx.measureText(supStr).width : 0;
+
+      const numW = wCoeff + wMain + wSub + 1, denW = wL + wSup;
+      const barW = Math.max(numW, denW) + (compact ? 3 : 5);
+      ctx.font = `700 ${baseSize + 1}px "Cambria Math", "Times New Roman", serif`;
+      const signW = showMinus ? ctx.measureText('\u2212').width + 3 : 0;
+      const totalW = signW + barW, totalH = compact ? 24 : 30;
+
+      ctx.fillStyle = colors.labelBg;
+      ctx.fillRect(cx - totalW / 2 - 3, cy - totalH / 2, totalW + 6, totalH);
+      if (highlight) {
+        ctx.strokeStyle = colors.force;
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(cx - totalW / 2 - 3, cy - totalH / 2, totalW + 6, totalH);
+      }
+
+      ctx.fillStyle = colors.text;
+      let startX = cx - totalW / 2;
+      if (showMinus) {
+        ctx.font = `700 ${baseSize + 1}px "Cambria Math", "Times New Roman", serif`;
+        ctx.fillText('\u2212', startX, cy + baseSize * 0.34);
+        startX += signW;
+      }
+      const fracCenterX = startX + barW / 2;
+      ctx.strokeStyle = colors.text; ctx.lineWidth = compact ? 1.0 : 1.15;
+      ctx.beginPath(); ctx.moveTo(startX, cy); ctx.lineTo(startX + barW, cy); ctx.stroke();
+
+      let nx = fracCenterX - numW / 2, ny = cy - (compact ? 3.5 : 4.5);
+      if (cStr) { ctx.font = `600 ${baseSize}px "Cambria Math", serif`; ctx.fillText(cStr, nx, ny); nx += wCoeff; }
+      ctx.font = `italic 600 ${baseSize}px "Cambria Math", serif`; ctx.fillText(pInfo[0], nx, ny); nx += wMain;
+      ctx.font = `italic 600 ${subSize}px "Cambria Math", serif`; ctx.fillText(pInfo[1], nx, ny + 2.5);
+
+      let dx = fracCenterX - denW / 2, dy = cy + baseSize - 0.5;
+      ctx.font = `italic 600 ${baseSize}px "Cambria Math", serif`; ctx.fillText('L', dx, dy); dx += wL;
+      if (supStr) { ctx.font = `600 ${subSize}px "Cambria Math", serif`; ctx.fillText(supStr, dx + 0.5, dy - baseSize * 0.42); }
+      ctx.restore();
+    }
+
+    function drawClampSymbol(ctx, pTop, pBot, hatchSide, color, compact) {
+      const dx = pBot.x - pTop.x, dy = pBot.y - pTop.y, len = Math.hypot(dx, dy);
+      if (len < 2) return;
+      const ux = dx / len, uy = dy / len, nx = hatchSide * (-uy), ny = hatchSide * ux;
+      ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = compact ? 1.8 : 2.3;
+      ctx.beginPath(); ctx.moveTo(pTop.x, pTop.y); ctx.lineTo(pBot.x, pBot.y); ctx.stroke();
+      ctx.lineWidth = compact ? 1.0 : 1.15;
+      const nTicks = compact ? 4 : 5, tickLen = compact ? 4.5 : 6.5;
+      for (let i = 0; i <= nTicks; i++) {
+        const t = i / nTicks, bx = pTop.x + dx * t, by = pTop.y + dy * t;
+        ctx.beginPath(); ctx.moveTo(bx, by);
+        ctx.lineTo(bx + nx * tickLen - ux * tickLen * 0.55, by + ny * tickLen - uy * tickLen * 0.55);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Draw Shaded 3D Prismatic Beam along deformed centerline so 3D bending & twist are unmistakable!
+    function draw3DBeamPrism(ctx, curvePts, P, colors) {
+      const hY = 0.032, bZ = 0.024;
+      const topFront = [], topBack = [], botFront = [];
+      for (let i = 0; i < curvePts.length; i++) {
+        const cp = curvePts[i];
+        const cT = Math.cos(cp.tx), sT = Math.sin(cp.tx);
+        const loc = (ly, lz) => P(cp.x, cp.y + ly * cT - lz * sT, cp.z + ly * sT + lz * cT);
+        topFront.push(loc(hY, bZ));
+        topBack.push(loc(hY, -bZ));
+        botFront.push(loc(-hY, bZ));
+      }
+
+      ctx.save();
+      // Top flange face
+      ctx.fillStyle = colors.prismTop;
+      ctx.strokeStyle = colors.beam;
+      ctx.lineWidth = 0.75;
+      ctx.beginPath();
+      topBack.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      for (let i = topFront.length - 1; i >= 0; i--) ctx.lineTo(topFront[i].x, topFront[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Front web/side face
+      ctx.fillStyle = colors.prismSide;
+      ctx.beginPath();
+      topFront.forEach((pt, i) => i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+      for (let i = botFront.length - 1; i >= 0; i--) ctx.lineTo(botFront[i].x, botFront[i].y);
+      ctx.closePath();
+      ctx.fill();
+      ctx.stroke();
+
+      // Cross-section ribs along length to make twist & plane crystal-clear
+      ctx.globalAlpha = 0.45;
+      for (let s = 1; s < 6; s++) {
+        const idx = Math.round((s / 6) * (curvePts.length - 1));
+        ctx.beginPath();
+        ctx.moveTo(topBack[idx].x, topBack[idx].y);
+        ctx.lineTo(topFront[idx].x, topFront[idx].y);
+        ctx.lineTo(botFront[idx].x, botFront[idx].y);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    function renderCaseOnCanvas(canvas, caseNum, opts) {
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width < 10 || rect.height < 10) return;
+      if (canvas.width !== Math.round(rect.width * dpr) || canvas.height !== Math.round(rect.height * dpr)) {
+        canvas.width = Math.round(rect.width * dpr);
+        canvas.height = Math.round(rect.height * dpr);
+      }
+      const ctx = canvas.getContext('2d');
+      ctx.save(); ctx.scale(dpr, dpr);
+      const W = rect.width, H = rect.height, colors = getThemeColors();
+      const compact = !!opts.compact, camMode = opts.camMode || 'oblique';
+      const yaw = opts.yaw ?? state.yaw, pitch = opts.pitch ?? state.pitch, amp = opts.amp ?? 1.0;
+
+      ctx.clearRect(0, 0, W, H);
+      const scale = Math.min(W * 0.45, H * 0.61);
+      const ox = W * 0.29;
+      const oy = camMode === 'xz' ? H * 0.44 : H * 0.50;
+      const P = (x, y, z) => project3D(x, y, z, camMode, yaw, pitch, scale, ox, oy);
+
+      const colIdx = caseNum - 1;
+      const dofMeta = getDofMeta(colIdx);
+
+      // Subtle Horizontal Floor Plane Reference when viewing lateral bending (x_M - z_M) or 3D orbit!
+      if (!compact && (dofMeta.mech === 'bendY' || camMode === 'iso' || camMode === 'orbit')) {
+        ctx.save();
+        ctx.fillStyle = colors.floor;
+        const f1 = P(0, 0, -0.32), f2 = P(1, 0, -0.32), f3 = P(1, 0, 0.38), f4 = P(0, 0, 0.38);
+        ctx.beginPath(); ctx.moveTo(f1.x, f1.y); ctx.lineTo(f2.x, f2.y); ctx.lineTo(f3.x, f3.y); ctx.lineTo(f4.x, f4.y); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = colors.grid; ctx.lineWidth = 0.9;
+        for (let gx = 0; gx <= 5; gx++) {
+          const a = P(gx * 0.2, 0, -0.32), b = P(gx * 0.2, 0, 0.38);
+          ctx.beginPath(); ctx.moveTo(a.x, a.y); ctx.lineTo(b.x, b.y); ctx.stroke();
+        }
+        if (!compact && dofMeta.mech === 'bendY' && camMode !== 'xy') {
+          const lblFloor = P(0.75, 0, 0.34);
+          ctx.fillStyle = colors.muted;
+          ctx.font = 'italic 10.5px "Segoe UI", sans-serif';
+          ctx.fillText('Bidang Horizontal x_M\u2013z_M', lblFloor.x - 35, lblFloor.y + 10);
+        }
+        ctx.restore();
+      }
+
+      // 1. Local Axes x_M, y_M, z_M
+      const pO = P(0,0,0), pXEnd = P(1.36,0,0), pYEnd = P(0,0.50,0), pZEnd = P(0,0,0.63);
+      ctx.strokeStyle = colors.axis; ctx.lineWidth = compact ? 1.1 : 1.3;
+      ctx.beginPath();
+      ctx.moveTo(pO.x, pO.y); ctx.lineTo(pXEnd.x, pXEnd.y);
+      ctx.moveTo(pO.x, pO.y); ctx.lineTo(pYEnd.x, pYEnd.y);
+      ctx.moveTo(pO.x, pO.y); ctx.lineTo(pZEnd.x, pZEnd.y);
+      ctx.stroke();
+
+      const drawAxisLabel = (pt, l, dx, dy) => {
+        ctx.fillStyle = colors.text;
+        ctx.font = `italic 600 ${compact ? 11 : 13}px "Cambria Math", serif`;
+        ctx.fillText(l, pt.x + dx, pt.y + dy);
+        ctx.font = `italic 600 ${compact ? 8 : 9.5}px "Cambria Math", serif`;
+        ctx.fillText('M', pt.x + dx + 7, pt.y + dy + 3);
+      };
+      drawAxisLabel(pXEnd, 'x', 4, 4);
+      drawAxisLabel(pYEnd, 'y', 4, 2);
+      drawAxisLabel(pZEnd, 'z', -10, 12);
+
+      // Build Deformed Shape
+      const dVec = [0,0,0,0,0,0, 0,0,0,0,0,0];
+      if ([0, 6].includes(colIdx)) dVec[colIdx] = 0.14 * amp;
+      else if ([1, 2, 7, 8].includes(colIdx)) dVec[colIdx] = 0.18 * amp;
+      else if ([3, 9].includes(colIdx)) dVec[colIdx] = 0.65 * amp;
+      else dVec[colIdx] = 0.44 * amp;
+
+      const N = 48, curvePts = [], basePts = [];
+      for (let i = 0; i <= N; i++) {
+        const xi = i / N, { H1, H2, H3, H4 } = hermite(xi);
+        const u = (1 - xi) * dVec[0] + xi * dVec[6];
+        const v = H1 * dVec[1] + H2 * dVec[5] + H3 * dVec[7] + H4 * dVec[11];
+        const w = H1 * dVec[2] - H2 * dVec[4] + H3 * dVec[8] - H4 * dVec[10];
+        const tx = (1 - xi) * dVec[3] + xi * dVec[9];
+        curvePts.push({ xi, x: xi + u, y: v, z: w, tx, p: P(xi + u, v, w) });
+        basePts.push(P(xi, 0, 0));
+      }
+
+      // Undeformed dashed line
+      ctx.save(); ctx.strokeStyle = colors.undef; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.1;
+      ctx.beginPath(); ctx.moveTo(P(0,0,0).x, P(0,0,0).y); ctx.lineTo(P(1,0,0).x, P(1,0,0).y); ctx.stroke(); ctx.restore();
+
+      // Shaded deformation curtain + drop lines to undeformed axis (crucial 3D depth cue!)
+      if (dofMeta.mech === 'bendZ' || dofMeta.mech === 'bendY') {
+        ctx.save();
+        ctx.fillStyle = dofMeta.mech === 'bendZ' ? colors.curtainY : colors.curtainZ;
+        ctx.beginPath(); ctx.moveTo(basePts[0].x, basePts[0].y);
+        for (let i = 0; i <= N; i++) ctx.lineTo(curvePts[i].p.x, curvePts[i].p.y);
+        for (let i = N; i >= 0; i--) ctx.lineTo(basePts[i].x, basePts[i].y);
+        ctx.closePath(); ctx.fill();
+
+        if (!compact && amp > 0.15) {
+          ctx.strokeStyle = dofMeta.mech === 'bendZ' ? colors.beam : colors.moment;
+          ctx.globalAlpha = 0.28;
+          ctx.lineWidth = 0.9;
+          for (let s = 1; s < 8; s++) {
+            const idx = Math.round((s / 8) * N);
+            ctx.beginPath();
+            ctx.moveTo(basePts[idx].x, basePts[idx].y);
+            ctx.lineTo(curvePts[idx].p.x, curvePts[idx].p.y);
+            ctx.stroke();
+          }
+        }
+        ctx.restore();
+      }
+
+      // 3D Shaded Prismatic Beam (when enabled on main view)
+      if (!compact && state.showPrism3D) {
+        draw3DBeamPrism(ctx, curvePts, P, colors);
+      }
+
+      // Elastic Centerline Curve
+      ctx.save();
+      ctx.strokeStyle = colors.beam;
+      ctx.lineWidth = compact ? 2.1 : 2.8;
+      ctx.beginPath();
+      curvePts.forEach((cp, i) => i === 0 ? ctx.moveTo(cp.p.x, cp.p.y) : ctx.lineTo(cp.p.x, cp.p.y));
+      ctx.stroke();
+      ctx.restore();
+
+      // Inflection Point Marker (Titik Balik Lentur M = 0) on Main Canvas!
+      if (!compact && amp > 0.25 && (dofMeta.mech === 'bendZ' || dofMeta.mech === 'bendY')) {
+        let xiInf = 0.5;
+        if ([4, 5].includes(colIdx)) xiInf = 2 / 3;
+        else if ([10, 11].includes(colIdx)) xiInf = 1 / 3;
+        const idxInf = Math.round(xiInf * N);
+        const ptInf = curvePts[idxInf].p;
+        ctx.save();
+        ctx.fillStyle = colors.bg;
+        ctx.strokeStyle = colors.beam;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath(); ctx.arc(ptInf.x, ptInf.y, 3.8, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = colors.muted;
+        ctx.font = '10.5px "Segoe UI", sans-serif';
+        const lblTxt = xiInf === 0.5 ? 'M=0 (0.5L)' : (xiInf > 0.5 ? 'M=0 (\u2154L)' : 'M=0 (\u2153L)');
+        ctx.fillText(lblTxt, ptInf.x - 22, ptInf.y - 9);
+        ctx.restore();
+      }
+
+      // Clamps
+      const cHalf = 0.085, leftPos = curvePts[0], rightPos = curvePts[N];
+      const getClampEnds = (pos, isLeft) => {
+        const ang = 0.35 * amp;
+        if (colIdx === (isLeft ? 3 : 9)) return [P(pos.x, cHalf*1.15*Math.cos(ang), cHalf*1.15*Math.sin(ang)), P(pos.x, -cHalf*1.15*Math.cos(ang), -cHalf*1.15*Math.sin(ang))];
+        if (colIdx === (isLeft ? 4 : 10)) return [P(pos.x - cHalf*1.1*Math.sin(ang), 0, -cHalf*1.1*Math.cos(ang)), P(pos.x + cHalf*1.1*Math.sin(ang), 0, cHalf*1.1*Math.cos(ang))];
+        if (colIdx === (isLeft ? 5 : 11)) return [P(pos.x - cHalf*1.1*Math.sin(ang), cHalf*1.1*Math.cos(ang), 0), P(pos.x + cHalf*1.1*Math.sin(ang), -cHalf*1.1*Math.cos(ang), 0)];
+        return [P(pos.x, pos.y + cHalf, pos.z), P(pos.x, pos.y - cHalf, pos.z)];
+      };
+      const [lT, lB] = getClampEnds(leftPos, true);
+      const [rT, rB] = getClampEnds(rightPos, false);
+      drawClampSymbol(ctx, lT, lB, -1, colors.clamp, compact);
+      drawClampSymbol(ctx, rT, rB, +1, colors.clamp, compact);
+
+      const [n1, n2] = getNodeNames();
+      ctx.fillStyle = colors.text;
+      ctx.font = `italic 700 ${compact ? 11.5 : 13.5}px "Cambria Math", serif`;
+      ctx.fillText(n1, leftPos.p.x + 7, leftPos.p.y - 10);
+      ctx.fillText(n2, rightPos.p.x - 14, rightPos.p.y - 10);
+
+      // Unit Displacement Witness "1"
+      if (amp > 0.08) {
+        ctx.save(); ctx.strokeStyle = colors.disp; ctx.fillStyle = colors.disp; ctx.lineWidth = 1.2;
+        ctx.font = `700 ${compact ? 10.5 : 12}px "Cambria Math", serif`;
+        if (colIdx === 0) {
+          const a1 = P(0,0.21,0), a2 = P(leftPos.x,0.21,0);
+          ctx.beginPath(); ctx.moveTo(P(0,0.04,0).x,P(0,0.04,0).y); ctx.lineTo(P(0,0.25,0).x,P(0,0.25,0).y);
+          ctx.moveTo(P(leftPos.x,0.09,0).x,P(leftPos.x,0.09,0).y); ctx.lineTo(P(leftPos.x,0.25,0).x,P(leftPos.x,0.25,0).y);
+          ctx.moveTo(a1.x,a1.y); ctx.lineTo(a2.x,a2.y); ctx.stroke(); ctx.fillText('1',(a1.x+a2.x)/2-3,a1.y-4);
+        } else if (colIdx === 6) {
+          const a1 = P(1,0.21,0), a2 = P(rightPos.x,0.21,0);
+          ctx.beginPath(); ctx.moveTo(P(1,0.02,0).x,P(1,0.02,0).y); ctx.lineTo(P(1,0.25,0).x,P(1,0.25,0).y);
+          ctx.moveTo(P(rightPos.x,0.09,0).x,P(rightPos.x,0.09,0).y); ctx.lineTo(P(rightPos.x,0.25,0).x,P(rightPos.x,0.25,0).y);
+          ctx.moveTo(a1.x,a1.y); ctx.lineTo(a2.x,a2.y); ctx.stroke(); ctx.fillText('1',(a1.x+a2.x)/2-3,a1.y-4);
+        } else if (colIdx === 1) {
+          const w1 = P(-0.11,0,0), w2 = P(-0.11,leftPos.y,0);
+          ctx.beginPath(); ctx.moveTo(P(0,0,0).x,P(0,0,0).y); ctx.lineTo(P(-0.14,0,0).x,P(-0.14,0,0).y);
+          ctx.moveTo(leftPos.p.x,leftPos.p.y); ctx.lineTo(P(-0.14,leftPos.y,0).x,P(-0.14,leftPos.y,0).y);
+          ctx.moveTo(w1.x,w1.y); ctx.lineTo(w2.x,w2.y); ctx.stroke(); ctx.fillText('1',w1.x-10,(w1.y+w2.y)/2+4);
+        } else if (colIdx === 7) {
+          const w1 = P(1.12,0,0), w2 = P(1.12,rightPos.y,0);
+          ctx.beginPath(); ctx.moveTo(P(1,0,0).x,P(1,0,0).y); ctx.lineTo(P(1.15,0,0).x,P(1.15,0,0).y);
+          ctx.moveTo(rightPos.p.x,rightPos.p.y); ctx.lineTo(P(1.15,rightPos.y,0).x,P(1.15,rightPos.y,0).y);
+          ctx.moveTo(w1.x,w1.y); ctx.lineTo(w2.x,w2.y); ctx.stroke(); ctx.fillText('1',w1.x+5,(w1.y+w2.y)/2+4);
+        } else if (colIdx === 2) {
+          const w1 = P(-0.13,0,0), w2 = P(-0.13,0,leftPos.z);
+          ctx.beginPath(); ctx.moveTo(P(0,0,0).x,P(0,0,0).y); ctx.lineTo(P(-0.16,0,0).x,P(-0.16,0,0).y);
+          ctx.moveTo(leftPos.p.x,leftPos.p.y); ctx.lineTo(P(-0.16,0,leftPos.z).x,P(-0.16,0,leftPos.z).y);
+          ctx.moveTo(w1.x,w1.y); ctx.lineTo(w2.x,w2.y); ctx.stroke(); ctx.fillText('1',(w1.x+w2.x)/2-11,(w1.y+w2.y)/2+2);
+        } else if (colIdx === 8) {
+          const w1 = P(1.14,0,0), w2 = P(1.14,0,rightPos.z);
+          ctx.beginPath(); ctx.moveTo(P(1,0,0).x,P(1,0,0).y); ctx.lineTo(P(1.17,0,0).x,P(1.17,0,0).y);
+          ctx.moveTo(rightPos.p.x,rightPos.p.y); ctx.lineTo(P(1.17,0,rightPos.z).x,P(1.17,0,rightPos.z).y);
+          ctx.moveTo(w1.x,w1.y); ctx.lineTo(w2.x,w2.y); ctx.stroke(); ctx.fillText('1',(w1.x+w2.x)/2+5,(w1.y+w2.y)/2+4);
+        } else if (colIdx === 3 || colIdx === 9) {
+          const xb = colIdx === 3 ? 0 : 1, oN = P(xb,0,0), rA = P(xb,0.39,0), rB = P(xb,0.37,0.14*amp);
+          ctx.beginPath(); if(colIdx===9){ctx.moveTo(oN.x,oN.y);ctx.lineTo(rA.x,rA.y);}
+          ctx.moveTo(oN.x,oN.y); ctx.lineTo(rB.x,rB.y); ctx.moveTo(rA.x,rA.y); ctx.lineTo(rB.x,rB.y); ctx.stroke();
+          ctx.fillText('1',(rA.x+rB.x)/2-4,Math.min(rA.y,rB.y)-5);
+        } else if (colIdx === 4 || colIdx === 10) {
+          const xb = colIdx === 4 ? 0 : 1, oN = P(xb,0,0), rA = P(xb,0,0.48), rB = P(xb+0.14*amp,0,0.46);
+          ctx.beginPath(); if(colIdx===10){ctx.moveTo(oN.x,oN.y);ctx.lineTo(rA.x,rA.y);}
+          ctx.moveTo(oN.x,oN.y); ctx.lineTo(rB.x,rB.y); ctx.moveTo(rA.x,rA.y); ctx.lineTo(rB.x,rB.y); ctx.stroke();
+          ctx.fillText('1',(rA.x+rB.x)/2-2,Math.max(rA.y,rB.y)+12);
+        } else if (colIdx === 5 || colIdx === 11) {
+          const xb = colIdx === 5 ? 0 : 1, oN = P(xb,0,0), rA = P(xb,0.39,0), rB = P(xb-0.12*amp,0.37,0);
+          ctx.beginPath(); if(colIdx===11){ctx.moveTo(oN.x,oN.y);ctx.lineTo(rA.x,rA.y);}
+          ctx.moveTo(oN.x,oN.y); ctx.lineTo(rB.x,rB.y); ctx.moveTo(rA.x,rA.y); ctx.lineTo(rB.x,rB.y); ctx.stroke();
+          ctx.fillText('1',(rA.x+rB.x)/2-3,Math.min(rA.y,rB.y)-5);
+        }
+        ctx.restore();
+      }
+
+      // 4. Restraint Action Vectors + Intuitive 3D Curl Rings on Moments
+      for (let r = 0; r < 12; r++) {
+        const entry = getSymbolicEntry(r, colIdx);
+        if (!entry) continue;
+        const rMeta = getDofMeta(r), isRightNode = r >= 6, xNode = isRightNode ? 1 : 0;
+        const dispNode = isRightNode ? rightPos : leftPos;
+        const isPhysicalFlip = state.arrowConvention === 'physical' && entry.sign < 0;
+        const isHovered = !compact && state.hoveredCell &&
+          ((state.hoveredCell.r === r && state.hoveredCell.c === colIdx) ||
+           (state.showSymmetry && state.hoveredCell.r === colIdx && state.hoveredCell.c === r));
+
+        let s3, e3, labelPt, curlCenter;
+        if (rMeta.axis === 'x') {
+          if (!isRightNode) {
+            const xc = Math.min(0, dispNode.x);
+            s3 = P(xc - 0.30, 0, 0); e3 = P(xc - 0.06, 0, 0);
+            curlCenter = [xc - 0.18, 0, 0];
+            const mid = P(xc - 0.18, 0, 0); labelPt = { x: mid.x, y: mid.y - (compact ? 18 : 23) };
+          } else {
+            const xc = Math.max(1, dispNode.x);
+            s3 = P(xc + 0.07, 0, 0); e3 = P(xc + 0.31, 0, 0);
+            curlCenter = [xc + 0.19, 0, 0];
+            const mid = P(xc + 0.19, 0, 0); labelPt = { x: mid.x, y: mid.y - (compact ? 18 : 23) };
+          }
+        } else if (rMeta.axis === 'y') {
+          const yb = Math.max(0, dispNode.y);
+          if (isRightNode) {
+            const a0 = P(1,0,0), a1 = P(1, yb + 0.36, 0);
+            ctx.save(); ctx.strokeStyle = colors.axis; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke(); ctx.restore();
+          }
+          s3 = P(xNode, yb + 0.08, 0); e3 = P(xNode, yb + 0.35, 0);
+          curlCenter = [xNode, yb + 0.19, 0];
+          const mid = P(xNode, yb + 0.23, 0);
+          labelPt = { x: mid.x + (isRightNode ? (compact ? 27 : 37) : (compact ? -27 : -37)), y: mid.y };
+        } else {
+          const zb = Math.max(0, dispNode.z);
+          if (isRightNode) {
+            const a0 = P(1,0,0), a1 = P(1, 0, zb + 0.44);
+            ctx.save(); ctx.strokeStyle = colors.axis; ctx.lineWidth = 0.9; ctx.beginPath(); ctx.moveTo(a0.x, a0.y); ctx.lineTo(a1.x, a1.y); ctx.stroke(); ctx.restore();
+          }
+          s3 = P(xNode, 0, zb + 0.10); e3 = P(xNode, 0, zb + 0.42);
+          curlCenter = [xNode, 0, zb + 0.24];
+          const mid = P(xNode, 0, zb + 0.28);
+          labelPt = !isRightNode
+            ? { x: mid.x + (colIdx === 2 ? (compact ? 25 : 35) : (compact ? -27 : -37)), y: mid.y + (colIdx === 2 ? 12 : -5) }
+            : { x: mid.x + (colIdx === 10 ? (compact ? -27 : -36) : (compact ? 27 : 36)), y: mid.y + 9 };
+        }
+
+        const pStart = isPhysicalFlip ? e3 : s3;
+        const pEnd = isPhysicalFlip ? s3 : e3;
+        const vecColor = rMeta.isRot ? colors.moment : colors.force;
+        drawVectorArrow2D(ctx, pStart.x, pStart.y, pEnd.x, pEnd.y, rMeta.isRot, vecColor, compact ? 1.5 : 1.95, isHovered);
+
+        // Add subtle 3D Right-Hand-Rule Curl Ring around moment vectors on main canvas!
+        if (!compact && rMeta.isRot && curlCenter) {
+          const curlSign = state.arrowConvention === 'physical' ? entry.sign : +1;
+          draw3DCurlRing(ctx, P, curlCenter[0], curlCenter[1], curlCenter[2], rMeta.axis, curlSign, 0.048, vecColor);
+        }
+
+        drawCanvasFraction(ctx, labelPt.x, labelPt.y, entry, colors, compact, state.arrowConvention === 'physical', isHovered);
+      }
+
+      ctx.fillStyle = colors.text;
+      ctx.font = `700 ${compact ? 11.5 : 13.5}px "Segoe UI", sans-serif`;
+      ctx.textAlign = 'center';
+      ctx.fillText(`(${caseNum})`, P(0.5, -0.26, 0.12).x, Math.min(H - (compact ? 8 : 28), P(0.5, -0.25, 0.12).y + 11));
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // INTUITIVE PHYSICAL STORYTELLING & UI SYNC
+    // =========================================================================
+    function buildDofButtons() {
+      const [n1, n2] = getNodeNames();
+      document.getElementById('stepNode1').textContent = n1;
+      document.getElementById('stepNode2').textContent = n2;
+      document.getElementById('lblGroupNode1').innerHTML = `Titik Awal <span class="math-var">${n1}</span> &mdash; Pilih 1 Gerakan Satuan`;
+      document.getElementById('lblGroupNode2').innerHTML = `Titik Ujung <span class="math-var">${n2}</span> &mdash; Pilih 1 Gerakan Satuan`;
+
+      let h1 = '', h2 = '';
+      for (let i = 0; i < 12; i++) {
+        const m = getDofMeta(i), cNum = i + 1, act = state.activeCase === cNum ? 'active' : '';
+        const btn = `<button class="dof-btn ${act}" data-mech="${m.mech}" onclick="selectCase(${cNum})" title="Kasus (${cNum}): ${m.actionName}">
+          <span class="case-num">(${cNum})</span>
+          <span class="dof-sym math">${m.html}=1</span>
+          <span class="dof-desc">${m.shortDesc}</span>
+        </button>`;
+        if (i < 6) h1 += btn; else h2 += btn;
+      }
+      document.getElementById('dofBtnsNode1').innerHTML = h1;
+      document.getElementById('dofBtnsNode2').innerHTML = h2;
+    }
+
+    function updateIntuitionStory() {
+      const idx = state.activeCase - 1;
+      const m = getDofMeta(idx);
+      const [n1, n2] = getNodeNames();
+      const near = idx < 6 ? n1 : n2;
+      const far  = idx < 6 ? n2 : n1;
+
+      document.getElementById('stepActiveDof').innerHTML = `${m.html} = 1`;
+      document.getElementById('stepActiveCol').textContent = `Kolom ${state.activeCase}`;
+      document.getElementById('liveEqShort').innerHTML = `{<i>f<sub>M</sub></i>} = {Kolom ke-${state.activeCase}}`;
+
+      document.getElementById('diagramPanelTitle').innerHTML =
+        `Kasus (${state.activeCase}) &mdash; ${m.actionName} (<span class="math">${m.html} = 1</span>)`;
+
+      const badge = document.getElementById('mechBadge');
+      const mechMeta = {
+        axial:   { cls: 'mech-tag axial',   txt: '1. Batang Aksial (2 DOF)' },
+        torsion: { cls: 'mech-tag torsion', txt: '2. Poros Torsi (2 DOF)' },
+        bendZ:   { cls: 'mech-tag bendZ',   txt: '3. Balok Vertikal x_M\u2013y_M (4 DOF)' },
+        bendY:   { cls: 'mech-tag bendY',   txt: '4. Balok Horizontal x_M\u2013z_M (4 DOF)' }
+      }[m.mech];
+      badge.className = mechMeta.cls;
+      badge.textContent = mechMeta.txt;
+
+      // Quick pair comparison buttons (e.g. compare with opposite node or coupled rotation!)
+      const mirrorCase = idx < 6 ? state.activeCase + 6 : state.activeCase - 6;
+      const mirrorMeta = getDofMeta(mirrorCase - 1);
+      let coupledBtn = '';
+      const coupledMap = { 2: 6, 6: 2, 8: 12, 12: 8, 3: 5, 5: 3, 9: 11, 11: 9 };
+      if (coupledMap[state.activeCase]) {
+        const cpCase = coupledMap[state.activeCase];
+        const cpMeta = getDofMeta(cpCase - 1);
+        coupledBtn = `<button class="btn-formal" onclick="selectCase(${cpCase})" title="Lihat pasangan kopel geser-rotasi pada bidang yang sama">Pasangan Kopel: (${cpCase}) <span class="math">${cpMeta.html}</span></button>`;
+      }
+      document.getElementById('quickCompareBtns').innerHTML = `
+        ${coupledBtn}
+        <button class="btn-formal" onclick="selectCase(${mirrorCase})" title="Bandingkan dengan gerakan serupa di ujung seberang">Ujung Seberang: (${mirrorCase}) <span class="math">${mirrorMeta.html}</span></button>
+      `;
+
+      // Construct crystal-clear physical narrative
+      let whatMoved = '', whyForces = '', eqLogic = '', rhrBox = '', formalMath = '';
+
+      if (m.mech === 'axial') {
+        const isCompress = idx === 0;
+        whatMoved = `Ujung <b><i>${near}</i></b> didorong searah sumbu batang <b>+<i>x<sub>M</sub></i></b> sejauh 1 satuan, sedangkan ujung <b><i>${far}</i></b> dikunci mati. Batang mengalami <strong>${isCompress ? 'perpendekan (tekan murni)' : 'perpanjangan (tarik murni)'}</strong> tanpa melengkung sedikit pun.`;
+        whyForces = isCompress
+          ? `Untuk menekan batang sebesar 1 satuan diperlukan gaya dorong <b>+<i>EA<sub>x</sub>/L</i></b> ke kanan di <i>${n1}</i>, dan dinding jepit di <i>${n2}</i> menahan ke kiri sebesar <b>&minus;<i>EA<sub>x</sub>/L</i></b>.`
+          : `Untuk menarik ujung <i>${n2}</i> ke kanan diperlukan gaya tarik <b>+<i>EA<sub>x</sub>/L</i></b> di <i>${n2}</i>, sementara jepit di <i>${n1}</i> menahan ke kiri sebesar <b>&minus;<i>EA<sub>x</sub>/L</i></b>.`;
+        eqLogic = `<strong>Keseimbangan Aksial (&Sigma;<i>F<sub>x</sub></i> = 0):</strong> <span class="math">(+<i>EA<sub>x</sub>/L</i>) + (&minus;<i>EA<sub>x</sub>/L</i>) = 0</span>. Ke-10 arah lainnya bernilai <b>0</b> karena gaya aksial murni melalui garis berat tidak memicu lentur maupun puntir.`;
+        formalMath = `<i>EA<sub>x</sub> u''</i>(<i>x</i>) = 0 &nbsp;|&nbsp; Fungsi bentuk: <i>u</i>(<i>x</i>) = ${idx === 0 ? '(1 &minus; <i>x/L</i>)' : '(<i>x/L</i>)'} &nbsp;|&nbsp; Gaya dalam normal: <i>N = EA<sub>x</sub> du/dx</i>.`;
+      } else if (m.mech === 'torsion') {
+        whatMoved = `Penampang di ujung <b><i>${near}</i></b> dipuntir sebesar 1 radian mengelilingi sumbu memanjang <b>+<i>x<sub>M</sub></i></b>, sedangkan ujung <b><i>${far}</i></b> ditahan agar tidak ikut berputar. Sumbu batang tetap lurus, tetapi penampangnya terpilin merata sepanjang <i>L</i>.`;
+        whyForces = `Kekakuan puntir poros adalah <b><i>GI<sub>x</sub>/L</i></b>. Ujung <i>${near}</i> membutuhkan momen puntir searah putaran (<b>+<i>GI<sub>x</sub>/L</i></b>), dan tumpuan ujung <i>${far}</i> melawan puntiran tersebut dengan <b>&minus;<i>GI<sub>x</sub>/L</i></b>.`;
+        eqLogic = `<strong>Keseimbangan Puntir (&Sigma;<i>M<sub>x</sub></i> = 0):</strong> <span class="math">(+<i>GI<sub>x</sub>/L</i>) + (&minus;<i>GI<sub>x</sub>/L</i>) = 0</span>. Pada penampang simetris ganda, torsi Saint-Venant tidak menimbulkan gaya geser maupun lentur (10 DOF lainnya = 0).`;
+        formalMath = `<i>GI<sub>x</sub> &theta;''<sub>x</sub></i>(<i>x</i>) = 0 &nbsp;|&nbsp; <i>&theta;<sub>x</sub></i>(<i>x</i>) = ${idx === 3 ? '(1 &minus; <i>x/L</i>)' : '(<i>x/L</i>)'} &nbsp;|&nbsp; Konstanta torsi <i>I<sub>x</sub> &equiv; J</i>.`;
+      } else if (m.mech === 'bendZ') {
+        if (idx === 1 || idx === 7) {
+          // Translation v = 1
+          const upLeft = idx === 1;
+          whatMoved = `Ujung <b><i>${near}</i></b> diangkat lurus ke atas (<b>+<i>y<sub>M</sub></i></b>) sejauh 1 satuan <strong>tanpa boleh miring sedikit pun</strong> (rotasi jepit &theta;<sub>z</sub> tetap dikunci = 0 di kedua ujung). Akibatnya batang membentuk kurva-S simetris pada bidang vertikal <i>x<sub>M</sub>&ndash;y<sub>M</sub></i>.`;
+          whyForces = upLeft
+            ? `Saat ujung <i>${n1}</i> diangkat naik, batang cenderung miring searah jarum jam (&minus;&theta;<sub>z</sub>). Agar kedua jepit tetap datar (&theta;<sub>z</sub>=0), <strong>kedua tumpuan harus memutar balik berlawanan jarum jam (+<i>M<sub>z</sub></i> = +6<i>EI<sub>z</sub>/L</i><sup>2</sup>)</strong>.`
+            : `Saat ujung <i>${n2}</i> diangkat naik, batang cenderung miring berlawanan jarum jam (+&theta;<sub>z</sub>). Agar kedua jepit tetap datar, <strong>kedua tumpuan harus menahan searah jarum jam (&minus;<i>M<sub>z</sub></i> = &minus;6<i>EI<sub>z</sub>/L</i><sup>2</sup>)</strong>.`;
+          eqLogic = `<strong>Mengapa Angkanya 6 dan 12? (&Sigma;<i>M<sub>z</sub></i> = 0):</strong> Dua momen ujung yang searah berjumlah <span class="math">6<i>EI<sub>z</sub>/L</i><sup>2</sup> + 6<i>EI<sub>z</sub>/L</i><sup>2</sup> = 12<i>EI<sub>z</sub>/L</i><sup>2</sup></span>. Agar batang tidak terguling, harus ada sepasang gaya geser vertikal berlawanan arah dengan lengan <i>L</i> sebesar <span class="math">(12<i>EI<sub>z</sub>/L</i><sup>2</sup>) / <i>L</i> = <strong>12<i>EI<sub>z</sub>/L</i><sup>3</sup></strong></span>!`;
+        } else {
+          // Rotation theta_z = 1
+          whatMoved = `Tumpuan di <b><i>${near}</i></b> diputar berlawanan jarum jam (<b>+&theta;<sub>z${near}</sub> = 1 rad</b>) tanpa boleh bergeser naik-turun (<i>v</i> = 0), sementara ujung <b><i>${far}</i></b> dijepit penuh.`;
+          whyForces = `Memutar ujung dekat membutuhkan momen <b>+4<i>EI<sub>z</sub>/L</i></b>, dan <strong>setengahnya (faktor induksi/<i>carry-over</i> = +&frac12;)</strong> terbawa ke ujung jepit seberang menjadi <b>+2<i>EI<sub>z</sub>/L</i></b>.`;
+          eqLogic = `<strong>Mengapa Gaya Gesernya 6<i>EI<sub>z</sub>/L</i><sup>2</sup>? (&Sigma;<i>M<sub>z</sub></i> = 0):</strong> Jumlah kedua momen ujung adalah <span class="math">4<i>EI<sub>z</sub>/L</i> + 2<i>EI<sub>z</sub>/L</i> = 6<i>EI<sub>z</sub>/L</i></span>. Dibagi panjang bentang <i>L</i>, lahirlah kopel gaya geser penyeimbang <span class="math">+6<i>EI<sub>z</sub>/L</i><sup>2</sup></span> (di <i>${n1}</i>) dan <span class="math">&minus;6<i>EI<sub>z</sub>/L</i><sup>2</sup></span> (di <i>${n2}</i>)!`;
+        }
+        formalMath = `Lentur sumbu kuat <i>z<sub>M</sub></i>: <i>EI<sub>z</sub> v''''</i>(<i>x</i>) = 0, relasi kemiringan <i>&theta;<sub>z</sub> = +dv/dx</i>. Polinom kubik Hermite mengopel 4 DOF: {<i>v<sub>${n1}</sub>, &theta;<sub>z${n1}</sub>, v<sub>${n2}</sub>, &theta;<sub>z${n2}</sub></i>}.`;
+      } else {
+        // bendY (Horizontal plane x_M - z_M)
+        if (idx === 2 || idx === 8) {
+          const outLeft = idx === 2;
+          whatMoved = `Ujung <b><i>${near}</i></b> digeser ke samping arah depan/keluar layar (<b>+<i>z<sub>M</sub></i></b>) sejauh 1 satuan dengan kedua jepit tetap dikunci lurus (&theta;<sub>y</sub> = 0). Batang melengkung membentuk kurva-S pada <strong>bidang lantai horizontal <i>x<sub>M</sub>&ndash;z<sub>M</sub></i></strong> (coba klik kamera <b>Atas x<sub>M</sub>&ndash;z<sub>M</sub></b>!).`;
+          whyForces = `Besarnya gaya geser samping sama persis seperti balok biasa yaitu <b>&plusmn;12<i>EI<sub>y</sub>/L</i><sup>3</sup></b> (memakai inersia sumbu tegak <i>I<sub>y</sub></i>), disertai momen jepit sebesar <b>6<i>EI<sub>y</sub>/L</i><sup>2</sup></b> di kedua ujung.`;
+          eqLogic = `<strong>Keseimbangan Bidang Horizontal:</strong> Sepasang momen ujung <span class="math">6<i>EI<sub>y</sub>/L</i><sup>2</sup> + 6<i>EI<sub>y</sub>/L</i><sup>2</sup></span> kembali diimbangi oleh kopel gaya geser samping <span class="math">12<i>EI<sub>y</sub>/L</i><sup>3</sup> &times; <i>L</i></span>.`;
+        } else {
+          whatMoved = `Ujung <b><i>${near}</i></b> diputar mengelilingi sumbu vertikal <b>+<i>y<sub>M</sub></i></b> sebesar +1 rad (aturan tangan kanan: ibu jari menunjuk ke atas +<i>y<sub>M</sub></i>). Batang melengkung ke arah ${idx === 4 ? 'belakang (&minus;<i>z<sub>M</sub></i>)' : 'depan (+<i>z<sub>M</sub></i>)'} pada bidang horizontal.`;
+          whyForces = `Sama seperti lentur biasa: ujung yang diputar memerlukan momen <b>+4<i>EI<sub>y</sub>/L</i></b>, menginduksi setengahnya (<b>+2<i>EI<sub>y</sub>/L</i></b>) ke ujung seberang, dan ditahan oleh gaya geser samping <b>&plusmn;6<i>EI<sub>y</sub>/L</i><sup>2</sup></b>.`;
+          eqLogic = `<strong>Mengapa 4 + 2 = 6 Berlaku Lagi?</strong> Total momen <span class="math">4<i>EI<sub>y</sub>/L</i> + 2<i>EI<sub>y</sub>/L</i> = 6<i>EI<sub>y</sub>/L</i></span> dilawan oleh kopel geser arah <i>z<sub>M</sub></i> sejarak <i>L</i>.`;
+        }
+        rhrBox = `<div class="rhr-warning">
+          <strong>Mengapa Tanda Momen/Geser pada Bidang <i>x<sub>M</sub>&ndash;z<sub>M</sub></i> Berkebalikan dari Bidang <i>x<sub>M</sub>&ndash;y<sub>M</sub></i>?</strong><br/>
+          Arahkan ibu jari tangan kanan Anda ke atas (<b>+<i>y<sub>M</sub></i></b>): jari-jari melingkar dari <b>+<i>z<sub>M</sub></i> menuju +<i>x<sub>M</sub></i></b>, dan membawa sumbu batang <b>+<i>x<sub>M</sub></i> masuk ke arah &minus;<i>z<sub>M</sub></i></b>! Karena putaran positif +<i>&theta;<sub>y</sub></i> justru menghasilkan kemiringan negatif (<b><i>&theta;<sub>y</sub> = &minus;dw/dx</i></b>), tanda koefisien silang <b>&minus;6<i>EI<sub>y</sub>/L</i><sup>2</sup></b> menjadi kebalikan dari +6<i>EI<sub>z</sub>/L</i><sup>2</sup>.
+        </div>`;
+        formalMath = `Lentur sumbu lemah <i>y<sub>M</sub></i>: <i>EI<sub>y</sub> w''''</i>(<i>x</i>) = 0 dengan kinematika tangan kanan <b><i>&theta;<sub>y</sub> = &minus;dw/dx</i></b>. Mengopel 4 DOF: {<i>w<sub>${n1}</sub>, &theta;<sub>y${n1}</sub>, w<sub>${n2}</sub>, &theta;<sub>y${n2}</sub></i>}.`;
+      }
+
+      document.getElementById('intuitionContent').innerHTML = `
+        <div class="story-steps">
+          <div class="story-item">
+            <div class="story-label">1. Apa yang Digerakkan</div>
+            <div>${whatMoved}</div>
+          </div>
+          <div class="story-item">
+            <div class="story-label">2. Reaksi Tumpuan</div>
+            <div>${whyForces}</div>
+          </div>
+        </div>
+        <div class="equilibrium-callout">${eqLogic}</div>
+        ${rhrBox}
+        <details class="formal-math-details">
+          <summary>Lihat Persamaan Diferensial &amp; Fungsi Bentuk Analitis</summary>
+          <div class="math" style="margin-top:5px; color:var(--text-secondary);">${formalMath}</div>
+        </details>
+      `;
+    }
+
+    function buildStiffnessMatrixTable() {
+      const tbl = document.getElementById('stiffnessTable');
+      const activeCol = state.activeCase - 1;
+      const activeMech = getDofMeta(activeCol).mech;
+
+      // Determine active rows in this column so row headers light up too!
+      const activeRows = new Set();
+      for (let r = 0; r < 12; r++) if (getSymbolicEntry(r, activeCol)) activeRows.add(r);
+
+      let html = '<thead><tr><th class="corner"><span class="math-var">f \\ d</span></th>';
+      for (let c = 0; c < 12; c++) {
+        const cm = getDofMeta(c);
+        const qRight = c === 5 ? 'q-right' : '';
+        const actCls = c === activeCol ? 'active-col' : '';
+        html += `<th class="col-hdr ${qRight} ${actCls}" onclick="selectCase(${c + 1})" title="Klik untuk mengaktifkan Kasus (${c + 1}): ${cm.actionName}">
+          <div style="font-size:9.5px; opacity:0.78;" class="mono">(${c + 1})</div>
+          <div class="math" style="font-size:12px;">${cm.html}</div>
+        </th>`;
+      }
+      html += '</tr></thead><tbody>';
+
+      for (let r = 0; r < 12; r++) {
+        const rm = getDofMeta(r);
+        const qBot = r === 5 ? 'q-bottom' : '';
+        const rowHit = activeRows.has(r) ? 'active-row-hit' : '';
+        html += `<tr class="${qBot}">`;
+        html += `<th class="row-hdr ${rowHit}" title="Baris ${r + 1}: Reaksi ${rm.fSym}_${rm.fSub}">${rm.fSym}<sub>${rm.fSub}</sub></th>`;
+
+        for (let c = 0; c < 12; c++) {
+          const entry = getSymbolicEntry(r, c);
+          const qRight = c === 5 ? 'q-right' : '';
+          let cls = qRight;
+          let inner = '';
+
+          if (!entry) {
+            cls += ' zero-cell';
+            if (c === activeCol) cls += ' active-col-cell';
+            inner = '0';
+          } else {
+            cls += ` nonzero-cell mech-cell-${entry.mech}`;
+            if (c === activeCol) cls += ' active-col-cell';
+            if (state.showSymmetry && r === activeCol && c !== activeCol) cls += ' sym-cell';
+            if (state.mechFilter !== 'all' && entry.mech !== state.mechFilter) cls += ' dimmed-cell';
+
+            inner = state.valueMode === 'symbolic'
+              ? renderSymbolicHTML(entry, false)
+              : `<span class="mono">${formatNum(evalNumericEntry(entry))}</span>`;
+          }
+
+          html += `<td id="cell-${r}-${c}" class="${cls}" onclick="selectCase(${c + 1})"
+            onmouseenter="onCellHover(${r},${c})" onmouseleave="onCellLeave()">${inner}</td>`;
+        }
+        html += '</tr>';
+      }
+      html += '</tbody>';
+      tbl.innerHTML = html;
+
+      buildExtractedSubmatrix(activeMech, activeCol);
+    }
+
+    // Show the clean 2x2 or 4x4 submatrix for the currently active mechanism!
+    function buildExtractedSubmatrix(mech, activeCol) {
+      const indicesMap = {
+        axial:   { dofs: [0, 6],          title: 'Sub-Matriks Batang Aksial (2\u00D72)' },
+        torsion: { dofs: [3, 9],          title: 'Sub-Matriks Poros Torsi (2\u00D72)' },
+        bendZ:   { dofs: [1, 5, 7, 11],   title: 'Sub-Matriks Balok Lentur Vertikal x_M\u2013y_M (4\u00D74)' },
+        bendY:   { dofs: [2, 4, 8, 10],   title: 'Sub-Matriks Balok Lentur Horizontal x_M\u2013z_M (4\u00D74)' }
+      };
+      const targetMech = state.mechFilter === 'all' ? mech : state.mechFilter;
+      const info = indicesMap[targetMech];
+
+      let t = '<table class="mini-sub"><thead><tr><th></th>';
+      info.dofs.forEach(c => {
+        t += `<th class="math">${getDofMeta(c).html} <span class="mono" style="font-size:9.5px; color:var(--text-muted);">(${c+1})</span></th>`;
+      });
+      t += '</tr></thead><tbody>';
+      info.dofs.forEach(r => {
+        const rm = getDofMeta(r);
+        t += `<tr><th class="math">${rm.fSym}<sub>${rm.fSub}</sub></th>`;
+        info.dofs.forEach(c => {
+          const e = getSymbolicEntry(r, c);
+          const v = state.valueMode === 'symbolic' ? renderSymbolicHTML(e, false) : `<span class="mono">${formatNum(evalNumericEntry(e))}</span>`;
+          t += `<td class="${c === activeCol ? 'sub-active' : ''}" onclick="selectCase(${c+1})" style="cursor:pointer;">${v}</td>`;
+        });
+        t += '</tr>';
+      });
+      t += '</tbody></table>';
+
+      document.getElementById('submatrixBox').innerHTML = `
+        <div style="max-width:250px;">
+          <div style="font-weight:700; margin-bottom:3px;">${info.title}</div>
+          <div style="font-size:11px; color:var(--text-muted);">
+            Bila baris &amp; kolom bernilai nol disembunyikan, bagian aktif pada matriks 12&times;12 di atas hanyalah matriks elemen dasar di samping ini.
+          </div>
+        </div>
+        <div>${t}</div>
+      `;
+    }
+
+    function onCellHover(r, c) {
+      state.hoveredCell = { r, c };
+      document.querySelectorAll('.hovered-cell').forEach(el => el.classList.remove('hovered-cell'));
+      document.getElementById(`cell-${r}-${c}`)?.classList.add('hovered-cell');
+      if (state.showSymmetry && r !== c) {
+        document.getElementById(`cell-${c}-${r}`)?.classList.add('hovered-cell');
+      }
+      document.getElementById('cellInspector').innerHTML = `<span>${explainMatrixCell(r, c)}</span>`;
+      drawMainCanvas();
+    }
+
+    function onCellLeave() {
+      state.hoveredCell = null;
+      document.querySelectorAll('.hovered-cell').forEach(el => el.classList.remove('hovered-cell'));
+      document.getElementById('cellInspector').innerHTML =
+        `<span>Arahkan kursor ke sel matriks mana pun untuk membaca arti fisiknya dan menyorot panahnya pada balok 3D.</span>`;
+      drawMainCanvas();
+    }
+
+    function drawMainCanvas() {
+      if (state.activeTab !== 'explore') return;
+      renderCaseOnCanvas(document.getElementById('mainCanvas'), state.activeCase, {
+        compact: false,
+        camMode: state.cameraMode,
+        yaw: state.yaw,
+        pitch: state.pitch,
+        amp: state.amplitude
+      });
+    }
+
+    // =========================================================================
+    // VIEW 2: 12-CASE PLATES
+    // =========================================================================
+    const plate1Order = [1, 4, 2, 5, 3, 6];
+    const plate2Order = [7, 10, 8, 11, 9, 12];
+
+    function buildPlatesDOM() {
+      const mk = arr => arr.map(cNum => {
+        const m = getDofMeta(cNum - 1);
+        return `<div class="mini-case" onclick="openCaseFromPlate(${cNum})" title="Klik untuk mempelajari Kasus (${cNum})">
+          <canvas id="miniCanvas-${cNum}"></canvas>
+          <span class="mini-case-tag"><span class="math">${m.html} = 1</span></span>
+        </div>`;
+      }).join('');
+      document.getElementById('plateGrid1').innerHTML = mk(plate1Order);
+      document.getElementById('plateGrid2').innerHTML = mk(plate2Order);
+
+      const [n1, n2] = getNodeNames();
+      document.getElementById('plateCaption1').innerHTML =
+        `Aktivasi <i>displacement</i> : &nbsp; <span class="math"><i>u</i><sub>${n1}</sub> &nbsp; <i>v</i><sub>${n1}</sub> &nbsp; <i>w</i><sub>${n1}</sub> &nbsp; <i>&theta;</i><sub>x${n1}</sub> &nbsp; <i>&theta;</i><sub>y${n1}</sub> &nbsp; <i>&theta;</i><sub>z${n1}</sub></span>`;
+      document.getElementById('plateCaption2').innerHTML =
+        `Aktivasi <i>displacement</i> : &nbsp; <span class="math"><i>u</i><sub>${n2}</sub> &nbsp; <i>v</i><sub>${n2}</sub> &nbsp; <i>w</i><sub>${n2}</sub> &nbsp; <i>&theta;</i><sub>x${n2}</sub> &nbsp; <i>&theta;</i><sub>y${n2}</sub> &nbsp; <i>&theta;</i><sub>z${n2}</sub></span>`;
+    }
+
+    function renderAllPlates() {
+      if (state.activeTab !== 'plates') return;
+      [...plate1Order, ...plate2Order].forEach(cNum => {
+        const cv = document.getElementById(`miniCanvas-${cNum}`);
+        if (cv) renderCaseOnCanvas(cv, cNum, { compact: true, camMode: 'oblique', amp: 1.0 });
+      });
+    }
+
+    function openCaseFromPlate(cNum) {
+      state.activeCase = cNum;
+      switchTab('explore');
+    }
+
+    // =========================================================================
+    // VIEW 3: SUPERPOSITION & RIGID-BODY EQUILIBRIUM
+    // =========================================================================
+    function buildSuperpositionUI() {
+      const wrap = document.getElementById('superSliders');
+      let html = '';
+      for (let i = 0; i < 12; i++) {
+        if (i === 0 || i === 6) {
+          const [n1, n2] = getNodeNames();
+          html += `<div style="font-size:11px; font-weight:700; text-transform:uppercase; color:var(--text-muted); margin:${i===6?'8px':0} 0 4px;">Titik Kumpul ${i===0?n1:n2}</div>`;
+        }
+        const m = getDofMeta(i);
+        html += `<div class="slider-row">
+          <span class="math" style="font-weight:600;">${m.html}</span>
+          <input type="range" min="-100" max="100" value="${Math.round(state.superD[i] * 100)}" oninput="onSuperSlider(${i}, this.value)" />
+          <span class="mono" id="supVal-${i}" style="text-align:right;">${state.superD[i].toFixed(2)}</span>
+        </div>`;
+      }
+      wrap.innerHTML = html;
+      updateSuperpositionResults();
+    }
+
+    function onSuperSlider(idx, rawVal) {
+      state.superD[idx] = Number(rawVal) / 100;
+      document.getElementById(`supVal-${idx}`).textContent = state.superD[idx].toFixed(2);
+      updateSuperpositionResults();
+    }
+    function resetSuperposition() { state.superD.fill(0); buildSuperpositionUI(); }
+
+    function applySuperPreset(name) {
+      const L = state.sec.L;
+      state.superD.fill(0);
+      if (name === 'rigid_y') { state.superD[1] = 1.0; state.superD[7] = 1.0; }
+      else if (name === 'rigid_rot_z') { state.superD[5] = 1.0 / L; state.superD[7] = 1.0; state.superD[11] = 1.0 / L; }
+      else if (name === 'rigid_rot_y') { state.superD[4] = 1.0 / L; state.superD[8] = -1.0; state.superD[10] = 1.0 / L; }
+      else if (name === 'biaxial') { state.superD[7] = 0.6; state.superD[8] = 0.6; state.superD[9] = 0.8; }
+      buildSuperpositionUI();
+    }
+
+    function setSuperCam(mode) {
+      state.superCameraMode = mode;
+      if (mode === 'iso') { state.superYaw = -0.60; state.superPitch = 0.40; }
+      ['supCamObl', 'supCamIso', 'supCamXY', 'supCamXZ'].forEach(id => document.getElementById(id).classList.remove('active'));
+      const map = { oblique: 'supCamObl', iso: 'supCamIso', xy: 'supCamXY', xz: 'supCamXZ' };
+      if (map[mode]) document.getElementById(map[mode]).classList.add('active');
+      drawSuperCanvas();
+    }
+
+    function updateSuperpositionResults() {
+      const f = new Array(12).fill(0);
+      for (let r = 0; r < 12; r++) {
+        for (let c = 0; c < 12; c++) {
+          const e = getSymbolicEntry(r, c);
+          if (e) f[r] += evalNumericEntry(e) * state.superD[c];
+        }
+      }
+
+      let rows = '<thead><tr><th>Reaksi</th><th>Jenis</th><th style="text-align:right;">Besar</th></tr></thead><tbody>';
+      for (let r = 0; r < 12; r++) {
+        const rm = getDofMeta(r), unit = rm.isRot ? 'kN&middot;m' : 'kN';
+        const val = Math.abs(f[r]) < 1e-5 ? '0.00' : f[r].toFixed(2);
+        rows += `<tr style="${r===5?'border-bottom:2px solid var(--quadrant-line);':''}">
+          <td class="math"><b>${rm.fSym}<sub>${rm.fSub}</sub></b></td>
+          <td style="color:var(--text-muted); font-size:11px;">${rm.shortDesc}</td>
+          <td class="val">${val} <span style="font-weight:400; color:var(--text-muted); font-size:10.5px;">${unit}</span></td>
+        </tr>`;
+      }
+      rows += '</tbody>';
+      document.getElementById('superReactionTable').innerHTML = rows;
+
+      const maxF = Math.max(...f.map(Math.abs));
+      const isRigid = maxF < 1e-4 && state.superD.some(v => Math.abs(v) > 1e-3);
+      document.getElementById('equilibriumCheck').innerHTML = isRigid
+        ? `<strong>Bukti Gerak Benda Kaku:</strong> Seluruh elemen berpindah tanpa melengkung/terpuntir, sehingga ke-12 komponen gaya ujung saling menghilangkan tepat menjadi <strong>0.00</strong>!`
+        : `<strong>Keseimbangan Gaya Elemen:</strong><br/>
+           <span class="mono">&Sigma;F<sub>x</sub>=${(f[0]+f[6]).toFixed(2)}, &Sigma;F<sub>y</sub>=${(f[1]+f[7]).toFixed(2)}, &Sigma;F<sub>z</sub>=${(f[2]+f[8]).toFixed(2)} kN</span>`;
+      drawSuperCanvas();
+    }
+
+    function drawSuperCanvas() {
+      if (state.activeTab !== 'super') return;
+      const canvas = document.getElementById('superCanvas');
+      const dpr = window.devicePixelRatio || 1, rect = canvas.getBoundingClientRect();
+      if (rect.width < 10) return;
+      canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
+      const ctx = canvas.getContext('2d'); ctx.save(); ctx.scale(dpr, dpr);
+      const W = rect.width, H = rect.height, colors = getThemeColors();
+      const scale = Math.min(W * 0.48, H * 0.60);
+      const P = (x, y, z) => project3D(x, y, z, state.superCameraMode, state.superYaw, state.superPitch, scale, W * 0.28, H * 0.52);
+
+      const pO = P(0,0,0), pX = P(1.32,0,0), pY = P(0,0.48,0), pZ = P(0,0,0.58);
+      ctx.strokeStyle = colors.axis; ctx.lineWidth = 1.25;
+      ctx.beginPath();
+      ctx.moveTo(pO.x, pO.y); ctx.lineTo(pX.x, pX.y);
+      ctx.moveTo(pO.x, pO.y); ctx.lineTo(pY.x, pY.y);
+      ctx.moveTo(pO.x, pO.y); ctx.lineTo(pZ.x, pZ.y); ctx.stroke();
+
+      ctx.save(); ctx.strokeStyle = colors.undef; ctx.setLineDash([4, 3]);
+      ctx.beginPath(); ctx.moveTo(P(0,0,0).x, P(0,0,0).y); ctx.lineTo(P(1,0,0).x, P(1,0,0).y); ctx.stroke(); ctx.restore();
+
+      const L = state.sec.L, vScale = 0.20, d = state.superD, curvePts = [];
+      for (let i = 0; i <= 48; i++) {
+        const xi = i / 48, { H1, H2, H3, H4 } = hermite(xi);
+        const x = xi + vScale * ((1 - xi) * d[0] + xi * d[6]);
+        const y = vScale * (H1 * d[1] + H2 * (d[5] * L) + H3 * d[7] + H4 * (d[11] * L));
+        const z = vScale * (H1 * d[2] - H2 * (d[4] * L) + H3 * d[8] - H4 * (d[10] * L));
+        const tx = (1 - xi) * d[3] + xi * d[9];
+        curvePts.push({ x, y, z, tx, p: P(x, y, z) });
+      }
+
+      draw3DBeamPrism(ctx, curvePts, P, colors);
+      ctx.strokeStyle = colors.beam; ctx.lineWidth = 2.8;
+      ctx.beginPath(); curvePts.forEach((cp, i) => i === 0 ? ctx.moveTo(cp.p.x, cp.p.y) : ctx.lineTo(cp.p.x, cp.p.y)); ctx.stroke();
+      ctx.restore();
+    }
+
+    // =========================================================================
+    // CONTROLS & EVENT HANDLERS
+    // =========================================================================
+    function selectCase(caseNum) {
+      state.activeCase = Math.max(1, Math.min(12, caseNum));
+      buildDofButtons();
+      updateIntuitionStory();
+      buildStiffnessMatrixTable();
+      drawMainCanvas();
+    }
+
+    function switchTab(tab) {
+      state.activeTab = tab;
+      document.getElementById('viewExplore').classList.toggle('hidden', tab !== 'explore');
+      document.getElementById('viewPlates').classList.toggle('hidden', tab !== 'plates');
+      document.getElementById('viewSuper').classList.toggle('hidden', tab !== 'super');
+      document.getElementById('tabBtnExplore').classList.toggle('active', tab === 'explore');
+      document.getElementById('tabBtnPlates').classList.toggle('active', tab === 'plates');
+      document.getElementById('tabBtnSuper').classList.toggle('active', tab === 'super');
+
+      if (tab === 'explore') selectCase(state.activeCase);
+      else if (tab === 'plates') { buildPlatesDOM(); requestAnimationFrame(renderAllPlates); }
+      else { buildSuperpositionUI(); requestAnimationFrame(updateSuperpositionResults); }
+    }
+
+    function setNodeNotation(mode) {
+      state.nodeNotation = mode;
+      document.getElementById('btnNodeIJ').classList.toggle('active', mode === 'ij');
+      document.getElementById('btnNodeJK').classList.toggle('active', mode === 'jk');
+      switchTab(state.activeTab);
+    }
+
+    function setValueMode(mode) {
+      state.valueMode = mode;
+      document.getElementById('btnModeSym').classList.toggle('active', mode === 'symbolic');
+      document.getElementById('btnModeNum').classList.toggle('active', mode === 'numeric');
+      document.getElementById('numericPanel').classList.toggle('visible', mode === 'numeric');
+      switchTab(state.activeTab);
+    }
+
+    function setTheme(theme) {
+      state.theme = theme;
+      document.documentElement.setAttribute('data-theme', theme);
+      document.getElementById('btnThemeLight').classList.toggle('active', theme === 'light');
+      document.getElementById('btnThemeDark').classList.toggle('active', theme === 'dark');
+      switchTab(state.activeTab);
+    }
+
+    function setCameraPreset(preset) {
+      state.cameraMode = preset;
+      if (preset === 'iso') { state.yaw = -0.60; state.pitch = 0.40; }
+      ['camOblique', 'camIso', 'camXY', 'camXZ'].forEach(id => document.getElementById(id).classList.remove('active'));
+      const map = { oblique: 'camOblique', iso: 'camIso', xy: 'camXY', xz: 'camXZ' };
+      if (map[preset]) document.getElementById(map[preset]).classList.add('active');
+      const labels = {
+        oblique: 'Sudut Pandang: Oblique Buku Teks (Geser untuk putar 3D)',
+        iso: 'Sudut Pandang: Ruang 3D Isometrik (Geser untuk putar bebas)',
+        xy: 'Sudut Pandang: Tampak Depan Bidang Vertikal x_M\u2013y_M',
+        xz: 'Sudut Pandang: Tampak Atas Bidang Horizontal x_M\u2013z_M'
+      };
+      document.getElementById('projIndicator').textContent = labels[preset] || '';
+      drawMainCanvas();
+    }
+
+    function togglePrism3D(checked) {
+      state.showPrism3D = checked;
+      drawMainCanvas();
+    }
+
+    function setArrowConvention(conv) {
+      state.arrowConvention = conv;
+      document.getElementById('convTextbook').classList.toggle('active', conv === 'textbook');
+      document.getElementById('convPhysical').classList.toggle('active', conv === 'physical');
+      document.getElementById('convExplainBadge').textContent = conv === 'textbook'
+        ? 'Panah searah sumbu (+); tanda (\u2212) berarti melawan sumbu'
+        : 'Panah langsung menunjuk ke arah dorong / tarik / putar sebenarnya';
+      drawMainCanvas();
+      renderAllPlates();
+    }
+
+    function setMechFilter(flt) {
+      state.mechFilter = flt;
+      ['fltAll', 'fltAxial', 'fltTorsion', 'fltBendZ', 'fltBendY'].forEach(id => document.getElementById(id).classList.remove('active'));
+      const map = { all: 'fltAll', axial: 'fltAxial', torsion: 'fltTorsion', bendZ: 'fltBendZ', bendY: 'fltBendY' };
+      if (map[flt]) document.getElementById(map[flt]).classList.add('active');
+
+      // Also jump to a representative case if current case isn't in that mechanism!
+      const firstCaseOf = { axial: 1, torsion: 4, bendZ: 2, bendY: 3 };
+      if (flt !== 'all' && getDofMeta(state.activeCase - 1).mech !== flt) {
+        selectCase(firstCaseOf[flt]);
+      } else {
+        buildStiffnessMatrixTable();
+      }
+    }
+
+    function toggleSymmetry(checked) {
+      state.showSymmetry = checked;
+      buildStiffnessMatrixTable();
+    }
+
+    function applySteelPreset(val) {
+      const p = {
+        wf300: { L: 4.0, E: 200, G: 77, Ax: 46.78, Ix: 13.6, Iy: 508,  Iz: 7210 },
+        wf400: { L: 6.0, E: 200, G: 77, Ax: 84.12, Ix: 46.8, Iy: 1740, Iz: 23700 },
+        hb250: { L: 3.5, E: 200, G: 77, Ax: 92.18, Ix: 56.9, Iy: 3650, Iz: 10800 }
+      }[val];
+      if (!p) return;
+      Object.assign(state.sec, p);
+      ['L','E','G','Ax','Ix','Iy','Iz'].forEach(k => document.getElementById('inp'+k).value = p[k]);
+      switchTab(state.activeTab);
+    }
+
+    function updateNumericParams() {
+      ['L','E','G','Ax','Ix','Iy','Iz'].forEach(k => {
+        state.sec[k] = Math.max(0.05, parseFloat(document.getElementById('inp'+k).value) || state.sec[k]);
+      });
+      switchTab(state.activeTab);
+    }
+
+    function onAmpInput(val) {
+      if (state.animating) toggleAnimation();
+      state.amplitude = Number(val) / 100;
+      document.getElementById('ampReadout').textContent = state.amplitude.toFixed(2);
+      drawMainCanvas();
+    }
+
+    function toggleAnimation() {
+      state.animating = !state.animating;
+      const btn = document.getElementById('btnPlayAnim');
+      btn.classList.toggle('active', state.animating);
+      btn.textContent = state.animating ? 'Hentikan Gerakan' : 'Gerakkan Otomatis (0 \u2192 1)';
+
+      if (state.animating) {
+        let s0 = null;
+        const step = (ts) => {
+          if (!state.animating) return;
+          if (!s0) s0 = ts;
+          state.amplitude = 0.5 - 0.5 * Math.cos(((ts - s0) / 1000) * 2.2);
+          document.getElementById('ampSlider').value = Math.round(state.amplitude * 100);
+          document.getElementById('ampReadout').textContent = state.amplitude.toFixed(2);
+          drawMainCanvas();
+          state.animRaf = requestAnimationFrame(step);
+        };
+        state.animRaf = requestAnimationFrame(step);
+      } else {
+        cancelAnimationFrame(state.animRaf);
+        state.amplitude = 1.0;
+        document.getElementById('ampSlider').value = 100;
+        document.getElementById('ampReadout').textContent = '1.00';
+        drawMainCanvas();
+      }
+    }
+
+    function attachOrbitDrag(canvasId, isSuper) {
+      const cv = document.getElementById(canvasId);
+      let dragging = false, lx = 0, ly = 0;
+      cv.addEventListener('pointerdown', e => {
+        dragging = true; lx = e.clientX; ly = e.clientY; cv.setPointerCapture(e.pointerId);
+      });
+      cv.addEventListener('pointermove', e => {
+        if (!dragging) return;
+        const dx = e.clientX - lx, dy = e.clientY - ly; lx = e.clientX; ly = e.clientY;
+        if (!isSuper) {
+          state.cameraMode = 'orbit';
+          ['camOblique', 'camIso', 'camXY', 'camXZ'].forEach(id => document.getElementById(id).classList.remove('active'));
+          document.getElementById('projIndicator').textContent = 'Sudut Pandang: Putar 3D Bebas (Klik "Buku Teks" untuk kembali)';
+          state.yaw += dx * 0.008;
+          state.pitch = Math.max(-1.25, Math.min(1.25, state.pitch + dy * 0.008));
+          drawMainCanvas();
+        } else {
+          state.superCameraMode = 'orbit';
+          ['supCamObl', 'supCamIso', 'supCamXY', 'supCamXZ'].forEach(id => document.getElementById(id).classList.remove('active'));
+          state.superYaw += dx * 0.008;
+          state.superPitch = Math.max(-1.25, Math.min(1.25, state.superPitch + dy * 0.008));
+          drawSuperCanvas();
+        }
+      });
+      cv.addEventListener('pointerup', () => { dragging = false; });
+    }
+
+    window.addEventListener('keydown', e => {
+      if (['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target?.tagName)) return;
+      if (e.key === 'ArrowRight' || e.key === 'PageDown') {
+        e.preventDefault();
+        selectCase(state.activeCase < 12 ? state.activeCase + 1 : 1);
+      } else if (e.key === 'ArrowLeft' || e.key === 'PageUp') {
+        e.preventDefault();
+        selectCase(state.activeCase > 1 ? state.activeCase - 1 : 12);
+      }
+    });
+
+    window.addEventListener('resize', () => {
+      drawMainCanvas();
+      renderAllPlates();
+      drawSuperCanvas();
+    });
+
+    if (location.protocol !== 'file:') {
+      const hl = document.getElementById('homeBackLink');
+      if (hl) hl.hidden = false;
+    }
+    attachOrbitDrag('mainCanvas', false);
+    attachOrbitDrag('superCanvas', true);
+    selectCase(1);
+  </script>
+</body>
+</html>

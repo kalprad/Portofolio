@@ -21,11 +21,14 @@ const nextConfig: NextConfig = {
     serverActions: { bodySizeLimit: "4mb" },
   },
 
-  // Pradana Engine adalah halaman HTML mandiri (solver FEA berbasis Pyodide)
-  // di public/pradana-engine/. Rewrite ini membuatnya terbuka di
-  // /pradana-engine tanpa akhiran index.html.
+  // Halaman HTML mandiri di public/: Pradana Engine (/pradana-engine) dan
+  // peraga interaktif Analisis Struktur Metode Matriks (/asmm).
   async rewrites() {
-    return [{ source: "/pradana-engine", destination: "/pradana-engine/index.html" }];
+    return [
+      { source: "/pradana-engine", destination: "/pradana-engine/index.html" },
+      { source: "/asmm", destination: "/asmm/index.html" },
+      { source: "/asmm/", destination: "/asmm/index.html" },
+    ];
   },
 };
 
