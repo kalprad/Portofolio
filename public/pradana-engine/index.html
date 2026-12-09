@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Pradana Engine</title>
-<meta name="description" content="Solver elemen hingga 6-DOF (frame, truss, grid, flat shell, plate Suhendro, CST, BDR) yang berjalan di browser.">
+<meta name="description" content="Solver elemen hingga 6-DOF (frame, truss, grid, flat shell, plate Suhendro, CST, BDR) dengan analisis statik dan modal, berjalan di browser.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=B612:wght@400;700&family=B612+Mono:wght@400;700&display=swap" rel="stylesheet">
@@ -207,7 +207,7 @@
 
 <header class="top">
   <h1>Pradana Engine</h1>
-  <span class="sub">Solver elemen hingga 6-DOF: frame, truss, grid, flat shell, plate, CST, BDR</span>
+  <span class="sub">Solver elemen hingga 6-DOF: frame, truss, grid, flat shell, plate, CST, BDR · statik + modal 2D</span>
   <div class="right">
     <a class="home" id="home" href="/" hidden>← rizki haikal</a>
     <span id="engine" data-state="loading" role="status" aria-live="polite">engine: memuat…</span>
@@ -368,6 +368,10 @@
          - 2D : "Geometry 2D" (data mulai baris 6),
                 "Define Material" (data mulai baris 5)
  Output: workbook .xlsx baru (displacement, reaksi, hasil elemen, dst.)
+ Modal : analisis getaran bebas elemen 2D (CST, BDR, PLATE, SHELL), massa dari Gamma/g.
+         Pengaturan di sheet "Geometry 2D" baris 2 (sama dengan VBA V3.6):
+         F2 = Lakukan Modal (Y/N), H2 = Tipe Massa (CONSISTENT/LUMPED), J2 = Jumlah Mode, L2 = g
+         Output tambahan: sheet "Modal" (f, T, faktor partisipasi, massa efektif) dan "Mode Shapes".
 
  Pemakaian:
    python pradana_solver.py "PRADANA ENGINE SHELL SUPPORT.xlsm"
@@ -376,6 +380,7 @@
    python pradana_solver.py input.xlsx --print-k --k-elems "224,300-310"
    python pradana_solver.py input.xlsx --show --scale 50          (jendela 3D deformed shape)
    python pradana_solver.py input.xlsx --model 1d                 (hanya sheet frame/truss/grid)
+   python pradana_solver.py input.xlsx --modal 10 --mass lumped   (paksa modal 10 mode, massa lumped)
    python pradana_solver.py --template template_input.xlsx
 ===============================================================================
 """
@@ -486,6 +491,7 @@ class Model:
     dist_loads: list = field(default_factory=list)
     point_loads: list = field(default_factory=list)
     warnings: list = field(default_factory=list)
+    modal: dict = field(default_factory=dict)     # on, consistent, n, g (sheet Geometry 2D baris 2)
 
     @property
     def ndof(self):
@@ -635,6 +641,15 @@ def read_model(path, parts="all"):
     rows2 = _sheet_rows(wb, SH_GEOM, GEOM_FIRST_ROW, C_QUERY + 2) if has2d else []
     rows1 = _sheet_rows(wb, SH_GEOM_1D, GEOM_FIRST_ROW, C1_POINT + 2) if has1d else []
     self_weight = has2d and str(wb[SH_GEOM]["C2"].value or "").strip().upper() == "Y"
+    modal_cfg = dict(on=False, consistent=True, n=6, g=9.81)
+    if has2d:
+        g2 = wb[SH_GEOM]
+        modal_cfg["on"] = str(g2["F2"].value or "").strip().upper() == "Y"
+        modal_cfg["consistent"] = not str(g2["H2"].value or "").strip().upper().startswith("LUMP")
+        if _num(g2["J2"].value) >= 1:
+            modal_cfg["n"] = int(_num(g2["J2"].value))
+        if _num(g2["L2"].value) > 0:
+            modal_cfg["g"] = _num(g2["L2"].value)
     wb.close()
 
     # ---------------- NODE (gabungan 1D + 2D) ----------------
@@ -658,6 +673,7 @@ def read_model(path, parts="all"):
 
     model = Model(self_weight, mats, node_ids, xyz, nid2idx,
                   np.zeros((len(node_ids), 6), dtype=bool), [], {}, [], [], [], [])
+    model.modal = modal_cfg
 
     for rows, col in ((rows1, C1_REST), (rows2, C_REST)):
         for r in _block(rows, col, 7):
@@ -1389,6 +1405,220 @@ def solve(model, K, F):
 
 
 # =============================================================================
+# MODAL: MATRIKS MASSA ELEMEN 2D + EIGEN  (port ModalAnalysis.bas)
+#   Massa jenis rho = Gamma / g  (Gamma kN/m3, g m/s2 -> rho dalam ton/m3 = kN.s2/m4)
+#   CST   : konsisten m/12 [2 1 1; 1 2 1; 1 1 2] (x2 arah), lumped m/3
+#   BDR   : konsisten integral N^T N (Gauss 2x2, eksak utk Q4 jajaran genjang), lumped m/4
+#   PLATE : konsisten integral N^T N fungsi bentuk ACM/Suhendro (Gauss 4x4), lumped m/4 di w
+#   SHELL : membran Q4 + plate di sumbu lokal, ditransformasi T^T M T; lumped m/4 translasi
+#   Rotasi drilling dan elemen 1D tidak bermassa (DOF tanpa massa dikondensasi statik).
+# =============================================================================
+GAUSS4 = ((-0.861136311594053, 0.347854845137454), (-0.339981043584856, 0.652145154862546),
+          (0.339981043584856, 0.652145154862546), (0.861136311594053, 0.347854845137454))
+MODAL_DENSE_MAX = 3000   # DOF bebas <= ini: solver dense (semua mode eksak), di atas: eigsh shift-invert
+
+
+def _plate_N(xi, eta, a, b, sx, sy):
+    """Fungsi bentuk plate 12-DOF (w, Rx = +dw/dy, Ry = -dw/dx), sama dengan Build_Me_PLATE_2D."""
+    N = np.zeros(12)
+    for n in range(4):
+        x0, e0 = xi * sx[n], eta * sy[n]
+        N[3 * n] = 0.125 * (1 + x0) * (1 + e0) * (2 + x0 + e0 - xi * xi - eta * eta)
+        N[3 * n + 1] = b * 0.125 * (1 + x0) * sy[n] * (1 + e0) ** 2 * (e0 - 1)
+        N[3 * n + 2] = -a * 0.125 * sx[n] * (1 + x0) ** 2 * (x0 - 1) * (1 + e0)
+    return N
+
+
+def plate_mass(a, b, sx, sy, rho_t):
+    M = np.zeros((12, 12))
+    for xi, wx in GAUSS4:
+        for eta, wy in GAUSS4:
+            N = _plate_N(xi, eta, a, b, sx, sy)
+            M += rho_t * a * b * wx * wy * np.outer(N, N)
+    return M
+
+
+def q4_mass(lx, ly, rho_t):
+    M4 = np.zeros((4, 4))
+    for xi in (-GP, GP):
+        for eta in (-GP, GP):
+            N = 0.25 * np.array([(1 - xi) * (1 - eta), (1 + xi) * (1 - eta), (1 + xi) * (1 + eta), (1 - xi) * (1 + eta)])
+            _, detJ = q4_B(lx, ly, xi, eta)
+            M4 += np.outer(N, N) * abs(detJ) * rho_t
+    return np.kron(M4, np.eye(2))
+
+
+def _corner_signs(x, y):
+    xc, yc = (x.min() + x.max()) / 2, (y.min() + y.max()) / 2
+    return np.sign(x - xc), np.sign(y - yc)
+
+
+def element_mass(el, g, consistent):
+    """Matriks massa elemen pada el.dofs (None untuk elemen 1D / gamma nol)."""
+    if el.etype in LINE_TYPES:
+        return None
+    rho_t = el.mat.gamma / g * el.mat.t
+    if rho_t == 0:
+        return None
+    m = rho_t * el.area
+    if el.etype == "CST":
+        if consistent:
+            return np.kron(m / 12 * (np.ones((3, 3)) + np.eye(3)), np.eye(2))
+        return m / 3 * np.eye(6)
+    if el.etype == "BDR":
+        if consistent:
+            xy = el.info["xy"]
+            return q4_mass(xy[:, 0], xy[:, 1], rho_t)
+        return m / 4 * np.eye(8)
+    if el.etype == "PLATE":
+        if consistent:
+            sx, sy = _corner_signs(el.info["xy"][:, 0], el.info["xy"][:, 1])
+            return plate_mass(el.info["a"], el.info["b"], sx, sy, rho_t)
+        M = np.zeros((12, 12))
+        M[[0, 3, 6, 9], [0, 3, 6, 9]] = m / 4
+        return M
+    # SHELL
+    lx, ly = el.info["lx"], el.info["ly"]
+    Ml = np.zeros((24, 24))
+    if consistent:
+        Ml[np.ix_(IDX_MEM, IDX_MEM)] = q4_mass(lx, ly, rho_t)
+        sx, sy = _corner_signs(lx, ly)
+        Ml[np.ix_(IDX_BND, IDX_BND)] = plate_mass(el.info["a"], el.info["b"], sx, sy, rho_t)
+    else:
+        for n in range(4):
+            Ml[6 * n:6 * n + 3, 6 * n:6 * n + 3] = m / 4 * np.eye(3)
+    T = el.info["T"]
+    return T.T @ Ml @ T
+
+
+def assemble_mass(model, g, consistent):
+    rows, cols, vals = [], [], []
+    n1d = 0
+    for el in model.elems:
+        me = element_mass(el, g, consistent)
+        if me is None:
+            n1d += el.etype in LINE_TYPES
+            continue
+        n = len(el.dofs)
+        rows.append(np.repeat(el.dofs, n))
+        cols.append(np.tile(el.dofs, n))
+        vals.append(me.ravel())
+    if not vals:
+        raise PradanaError("Matriks massa nol: isi kolom Gamma (berat volume) pada sheet 'Define Material'.")
+    if n1d:
+        model.warn(f"Modal: {n1d} elemen 1D (frame/truss/grid) dianggap tanpa massa.")
+    M = sp.coo_matrix((np.concatenate(vals), (np.concatenate(rows), np.concatenate(cols))),
+                      shape=(model.ndof, model.ndof)).tocsr()
+    M.sum_duplicates()
+    return M
+
+
+def modal_analysis(model, K, nmodes=6, consistent=True, g=9.81):
+    """[K11]{phi} = w^2 [M11]{phi}. DOF tanpa massa dikondensasi statik (mode dense)."""
+    import scipy.linalg as sla
+    t0 = time.time()
+    if g <= 0:
+        raise PradanaError("Gravitasi g harus > 0.")
+    M = assemble_mass(model, g, consistent)
+    restr = model.restr.ravel().copy()
+    restr |= (np.abs(K.diagonal()) < AUTOLOCK_TOL)
+    free = np.flatnonzero(~restr)
+    if free.size == 0:
+        raise PradanaError("Modal: semua DOF tertahan.")
+    K11 = K[free][:, free].tocsc()
+    M11 = M[free][:, free].tocsc()
+    has_m = np.asarray(abs(M11).sum(1)).ravel() > 0
+    nm = int(has_m.sum())
+    if nm == 0:
+        raise PradanaError("Modal: tidak ada DOF bebas yang bermassa.")
+    k = max(1, min(int(nmodes), nm))
+    if k < nmodes:
+        model.warn(f"Modal: hanya {nm} DOF bebas bermassa, jumlah mode dibatasi {k}.")
+    if free.size <= MODAL_DENSE_MAX:
+        method = "dense (kondensasi statik DOF tanpa massa + eigh)"
+        Kd, Md = K11.toarray(), M11.toarray()
+        mi, oi = np.flatnonzero(has_m), np.flatnonzero(~has_m)
+        Kc = Kd[np.ix_(mi, mi)]
+        X = None
+        if oi.size:
+            try:
+                X = np.linalg.solve(Kd[np.ix_(oi, oi)], Kd[np.ix_(oi, mi)])
+            except np.linalg.LinAlgError:
+                raise PradanaError("Modal: K DOF tanpa massa singular (struktur labil).")
+            Kc = Kc - Kd[np.ix_(mi, oi)] @ X
+        Kc = (Kc + Kc.T) / 2
+        Mm = Md[np.ix_(mi, mi)]
+        try:
+            w2, ph = sla.eigh(Kc, (Mm + Mm.T) / 2, subset_by_index=[0, k - 1])
+        except np.linalg.LinAlgError as ex:
+            raise PradanaError(f"Modal: eigen gagal ({ex}).")
+        Phi = np.zeros((free.size, k))
+        Phi[mi] = ph
+        if X is not None:
+            Phi[oi] = -X @ ph
+    else:
+        method = "sparse (eigsh shift-invert, sigma = 0)"
+        k = min(k, nm - 1) if nm > 1 else 1
+        try:
+            w2, Phi = spla.eigsh(K11, k=k, M=M11, sigma=0, which="LM")
+        except Exception as ex:
+            raise PradanaError(f"Modal: eigsh gagal ({ex}).")
+        o = np.argsort(w2)
+        w2, Phi = w2[o], Phi[:, o]
+    # normalisasi massa phi^T M phi = 1
+    for j in range(Phi.shape[1]):
+        mm = float(Phi[:, j] @ (M11 @ Phi[:, j]))
+        if mm > 0:
+            Phi[:, j] /= math.sqrt(mm)
+    if (w2 < -1e-8 * max(abs(w2).max(), 1.0)).any():
+        model.warn("Modal: ada eigenvalue negatif (struktur labil / mekanisme).")
+    omega = np.sqrt(np.clip(w2, 0, None))
+    freq = omega / (2 * math.pi)
+    with np.errstate(divide="ignore"):
+        T = np.where(freq > 0, 1 / np.where(freq > 0, freq, 1), np.inf)
+    # faktor partisipasi & massa efektif arah X, Y, Z
+    comp = free % 6
+    Gam, ratio, Mtot = np.zeros((k, 3)), np.zeros((k, 3)), np.zeros(3)
+    for d in range(3):
+        rv = (comp == d).astype(float)
+        Mr = M11 @ rv
+        Mtot[d] = rv @ Mr
+        L = Phi.T @ Mr
+        Gam[:, d] = L
+        if Mtot[d] > 0:
+            ratio[:, d] = L ** 2 / Mtot[d]
+    full = np.zeros((model.ndof, k))
+    full[free] = Phi
+    print(f"  Modal ({'konsisten' if consistent else 'lumped'}): {k} mode, {free.size} DOF bebas, {method}, "
+          f"{time.time() - t0:.2f} s, f1 = {freq[0]:.6g} Hz")
+    return dict(w2=w2, omega=omega, freq=freq, T=T, Phi=full, gamma=Gam, ratio=ratio, Mtot=Mtot,
+                consistent=consistent, g=g, nfree=int(free.size), method=method, M=M)
+
+
+def modal_tables(model, md):
+    import pandas as pd
+    k = len(md["freq"])
+    cum = np.cumsum(md["ratio"], axis=0)
+    tab = pd.DataFrame({
+        "Mode": np.arange(1, k + 1), "w2 (rad2/s2)": md["w2"], "w (rad/s)": md["omega"],
+        "f (Hz)": md["freq"], "T (s)": md["T"],
+        "Gamma X": md["gamma"][:, 0], "Gamma Y": md["gamma"][:, 1], "Gamma Z": md["gamma"][:, 2],
+        "Meff X (%)": 100 * md["ratio"][:, 0], "Meff Y (%)": 100 * md["ratio"][:, 1], "Meff Z (%)": 100 * md["ratio"][:, 2],
+        "Kumulatif X (%)": 100 * cum[:, 0], "Kumulatif Y (%)": 100 * cum[:, 1], "Kumulatif Z (%)": 100 * cum[:, 2],
+    })
+    P = md["Phi"].reshape(-1, 6, k)
+    nn = len(model.node_ids)
+    shp = pd.DataFrame({
+        "Mode": np.repeat(np.arange(1, k + 1), nn),
+        "Node": np.tile(model.node_ids, k),
+        "X": np.tile(model.xyz[:, 0], k), "Y": np.tile(model.xyz[:, 1], k), "Z": np.tile(model.xyz[:, 2], k),
+    })
+    for c, nm in enumerate(DOF_NAMES):
+        shp[nm] = P[:, c, :].T.ravel()
+    return tab, shp
+
+
+# =============================================================================
 # POST-PROCESSING
 # =============================================================================
 def _row_plane(el, sig, extra=None):
@@ -1506,7 +1736,7 @@ def postprocess(model, U):
 # OUTPUT
 # =============================================================================
 def write_output(path, model, F, U, Rvec, restr, auto, plane_rows, shell_rows, query_rows, info, stiff=None,
-                 line_rows=None):
+                 line_rows=None, modal=None):
     import pandas as pd
     nid = model.node_ids
     U6 = U.reshape(-1, 6)
@@ -1553,6 +1783,11 @@ def write_output(path, model, F, U, Rvec, restr, auto, plane_rows, shell_rows, q
         vm = max(shell_rows, key=lambda r: r["VM max"])
         summary.append(("Von Mises max SHELL", vm["VM max"]))
         summary.append(("  di elemen", vm["El. ID"]))
+    if modal is not None:
+        summary.append(("Modal: tipe massa", "KONSISTEN" if modal["consistent"] else "LUMPED"))
+        summary.append(("Modal: jumlah mode", len(modal["freq"])))
+        for j in range(min(3, len(modal["freq"]))):
+            summary.append((f"Modal: f{j + 1} (Hz)", modal["freq"][j]))
     summ = pd.DataFrame(summary, columns=["Item", "Nilai"])
 
     with pd.ExcelWriter(path, engine="xlsxwriter" if _has("xlsxwriter") else "openpyxl") as xw:
@@ -1575,6 +1810,22 @@ def write_output(path, model, F, U, Rvec, restr, auto, plane_rows, shell_rows, q
             pd.DataFrame(plane_rows).to_excel(xw, sheet_name="Element Results", index=False)
         if query_rows:
             pd.DataFrame(query_rows).to_excel(xw, sheet_name="Query Results", index=False)
+        if modal is not None:
+            tab, shp = modal_tables(model, modal)
+            note = pd.DataFrame({"Catatan": [
+                f"Analisis modal [K]{{phi}} = w2 [M]{{phi}}, matriks massa {'KONSISTEN' if modal['consistent'] else 'LUMPED'}, "
+                f"rho = Gamma/g dengan g = {modal['g']:g}. Solver: {modal['method']}, DOF bebas = {modal['nfree']}.",
+                "Mode shape dinormalisasi massa (phi^T M phi = 1). Gamma = faktor partisipasi = phi^T M r, "
+                "Meff (%) = Gamma^2 / massa total arah tsb (DOF bebas).",
+                f"Massa total DOF bebas: X = {modal['Mtot'][0]:.6g}, Y = {modal['Mtot'][1]:.6g}, Z = {modal['Mtot'][2]:.6g}. "
+                "Elemen 1D dan rotasi drilling tidak bermassa."]})
+            note.to_excel(xw, sheet_name="Modal", index=False)
+            tab.to_excel(xw, sheet_name="Modal", index=False, startrow=5)
+            shp.to_excel(xw, sheet_name="Mode Shapes", index=False)
+        for title, png in info.get("mode_png", []):
+            if xw.engine == "xlsxwriter":
+                wsp = xw.book.add_worksheet(title)
+                wsp.insert_image(1, 1, png, {"x_scale": 0.6, "y_scale": 0.6})
         if stiff is not None:
             if xw.engine != "xlsxwriter":
                 model.warn("Sheet stiffness butuh paket xlsxwriter (pip install xlsxwriter), dilewati.")
@@ -1743,7 +1994,7 @@ def write_stiffness_sheet(book, model, K, restr, k_max_dof=2000, elem_ids=None):
 # =============================================================================
 # PLOT DEFORMED & UNDEFORMED SHAPE
 # =============================================================================
-def plot_deformed(model, U, png_path, scale=None, show=False):
+def plot_deformed(model, U, png_path, scale=None, show=False, title=None):
     import matplotlib.pyplot as plt
     if show:
         try:
@@ -1818,11 +2069,11 @@ def plot_deformed(model, U, png_path, scale=None, show=False):
 
     sm = cm.ScalarMappable(norm=norm, cmap=cm.jet)
     fig.colorbar(sm, ax=ax, shrink=0.6, pad=0.1, label="|U| translasi")
-    ax.set_title(f"Deformed (warna) vs Undeformed (abu-abu putus-putus)\n"
+    ax.set_title((title + "\n" if title else "Deformed (warna) vs Undeformed (abu-abu putus-putus)\n") +
                  f"Skala deformasi = {scale:.4g}x   |   Max |U| = {umax:.4e} di node {model.node_ids[i]}")
     fig.tight_layout()
     fig.savefig(png_path, dpi=150)
-    print(f"Gambar deformed shape: {png_path} (skala {scale:.4g}x)")
+    print(f"Gambar {'mode shape' if title else 'deformed shape'}: {png_path} (skala {scale:.4g}x)")
     if show:
         plt.show()
     plt.close(fig)
@@ -1850,6 +2101,10 @@ def write_template(path):
     ws["B1"].font = Font(bold=True, size=14)
     ws["B2"] = "Sertakan Berat Sendiri (Y/N):"
     ws["C2"] = "N"
+    ws["E2"], ws["F2"] = "Lakukan Modal Analysis (Y/N):", "N"
+    ws["G2"], ws["H2"] = "Tipe Matriks Massa:", "CONSISTENT"
+    ws["I2"], ws["J2"] = "Jumlah Mode:", 6
+    ws["K2"], ws["L2"] = "Gravitasi (g):", 9.81
     groups = [
         (C_NODE, "Input Node", ["ID", "X", "Y", "Z"]),
         (C_REST, "Restraint (1=tertahan)", ["Node ID", "Ux", "Uy", "Uz", "Rx", "Ry", "Rz"]),
@@ -1909,33 +2164,48 @@ def write_template(path):
 # =============================================================================
 # DRIVER
 # =============================================================================
-def analyze(input_path, parts="all"):
-    """Baca input, assembly, solve, post-process. Dipakai CLI dan versi web."""
+def analyze(input_path, parts="all", modal=None, mass=None):
+    """Baca input, assembly, solve, post-process (+ modal). Dipakai CLI dan versi web.
+
+    modal: None = ikut sheet (F2/J2), 0 = matikan, n > 0 = paksa n mode.
+    mass : None = ikut sheet (H2), "consistent" / "lumped".
+    """
     t0 = time.time()
     model = read_model(input_path, parts)
+    if modal is not None:
+        model.modal["on"] = modal > 0
+        if modal > 0:
+            model.modal["n"] = int(modal)
+    if mass:
+        model.modal["consistent"] = not str(mass).lower().startswith("l")
     K = assemble(model)
     F = build_loads(model)
     U, Rvec, restr, auto, res = solve(model, K, F)
     plane_rows, shell_rows, query_rows, line_rows = postprocess(model, U)
+    md = None
+    if model.modal.get("on"):
+        md = modal_analysis(model, K, model.modal["n"], model.modal["consistent"], model.modal["g"])
     return dict(model=model, K=K, F=F, U=U, Rvec=Rvec, restr=restr, auto=auto, res=res,
-                plane_rows=plane_rows, shell_rows=shell_rows, query_rows=query_rows, line_rows=line_rows, t0=t0)
+                plane_rows=plane_rows, shell_rows=shell_rows, query_rows=query_rows, line_rows=line_rows, t0=t0,
+                modal=md)
 
 
 def write_results(r, input_path, output_path, print_k=False, k_max_dof=2000, k_elems=None, plot_png=None,
-                  plot_scale=None):
-    info = {"input": os.path.basename(input_path), "residual": r["res"], "time": time.time() - r["t0"]}
+                  plot_scale=None, mode_png=None):
+    info = {"input": os.path.basename(input_path), "residual": r["res"], "time": time.time() - r["t0"],
+            "mode_png": mode_png or []}
     if plot_png:
         info["plot_png"], info["plot_scale"] = plot_png, plot_scale
     stiff = None
     if print_k:
         stiff = {"K": r["K"], "k_max_dof": k_max_dof, "elem_ids": parse_ids(k_elems) if k_elems else None}
     write_output(output_path, r["model"], r["F"], r["U"], r["Rvec"], r["restr"], r["auto"],
-                 r["plane_rows"], r["shell_rows"], r["query_rows"], info, stiff, r.get("line_rows"))
+                 r["plane_rows"], r["shell_rows"], r["query_rows"], info, stiff, r.get("line_rows"), r.get("modal"))
 
 
 def run(input_path, output_path=None, export_k=None, print_k=False, k_max_dof=2000, k_elems=None, parts="all",
-        plot=True, plot_scale=None, show=False):
-    r = analyze(input_path, parts)
+        plot=True, plot_scale=None, show=False, modal=None, mass=None):
+    r = analyze(input_path, parts, modal, mass)
     model, K, F, U, Rvec, t0 = r["model"], r["K"], r["F"], r["U"], r["Rvec"], r["t0"]
     if export_k:
         sp.save_npz(export_k, K)
@@ -1947,7 +2217,15 @@ def run(input_path, output_path=None, export_k=None, print_k=False, k_max_dof=20
     if plot or show:
         png = os.path.splitext(output_path)[0] + "_deformed.png"
         scale = plot_deformed(model, U, png, plot_scale, show=False)
-    write_results(r, input_path, output_path, print_k, k_max_dof, k_elems, png, scale)
+    mode_png = []
+    md = r.get("modal")
+    if plot and md is not None:
+        for j in range(min(3, len(md["freq"]))):
+            mp = os.path.splitext(output_path)[0] + f"_mode{j + 1}.png"
+            plot_deformed(model, md["Phi"][:, j], mp, None, show=False,
+                          title=f"Mode {j + 1}: f = {md['freq'][j]:.5g} Hz, T = {md['T'][j]:.5g} s")
+            mode_png.append((f"Mode {j + 1} Plot", mp))
+    write_results(r, input_path, output_path, print_k, k_max_dof, k_elems, png, scale, mode_png)
     print(f"Selesai dalam {time.time() - t0:.2f} s" +
           (f" dengan {len(model.warnings)} catatan." if model.warnings else "."))
     if show:
@@ -1973,6 +2251,9 @@ def main(argv=None):
     ap.add_argument("--no-plot", action="store_true", help="jangan buat gambar deformed shape")
     ap.add_argument("--model", choices=("all", "1d", "2d"), default="all",
                     help="sheet yang dihitung: all = gabung 1D + 2D (default), 1d = frame/truss/grid, 2d = CST/BDR/plate/shell")
+    ap.add_argument("--modal", type=int, metavar="N",
+                    help="analisis modal N mode (0 = matikan); default ikut sheet Geometry 2D F2/J2")
+    ap.add_argument("--mass", choices=("consistent", "lumped"), help="tipe matriks massa; default ikut sheet H2")
     ap.add_argument("--template", metavar="FILE.xlsx", help="buat template input kosong lalu keluar")
     a = ap.parse_args(argv)
     if a.template:
@@ -1982,7 +2263,7 @@ def main(argv=None):
         ap.error("butuh file input (atau --template)")
     try:
         run(a.input, a.output, a.export_k, a.print_k, a.k_max_dof, a.k_elems, a.model,
-            plot=not a.no_plot, plot_scale=a.scale, show=a.show)
+            plot=not a.no_plot, plot_scale=a.scale, show=a.show, modal=a.modal, mass=a.mass)
     except PradanaError as ex:
         print(f"\nERROR: {ex}")
         return 1
@@ -2077,6 +2358,11 @@ def web_run(in_path, out_path, print_k, k_max_dof, k_elems, parts="all"):
             best = max(r["line_rows"], key=lambda row: max(abs(row[c]) for c in cols))
             val = max(abs(best[c]) for c in cols)
             summary.append([key, f"{val:.4g} @ el. {best['El. ID']}"])
+    md = r.get("modal")
+    if md is not None:
+        summary.append(["Modal: matriks massa", "konsisten" if md["consistent"] else "lumped"])
+        for j in range(min(6, len(md["freq"]))):
+            summary.append([f"Mode {j + 1}", f"f = {md['freq'][j]:.5g} Hz · T = {md['T'][j]:.4g} s"])
     return json.dumps({
         "ids": m.node_ids.tolist(), "xyz": m.xyz.tolist(), "u": U[:, :3].tolist(),
         "areas": areas, "vm": area_vm, "lines": lines,
